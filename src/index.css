@@ -1,0 +1,227 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-display: "Plus Jakarta Sans", "Noto Sans Bengali", "Noto Sans Devanagari", system-ui, -apple-system, sans-serif;
+  --font-sans: "DM Sans", "Noto Sans Bengali", "Noto Sans Devanagari", system-ui, -apple-system, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
+
+  /* Dhanush Tuition Center Brand Palette */
+  --color-royal: #1746A2;
+  --color-navy: #101B3D;
+  --color-purple-brand: #7545D6;
+  --color-sky-brand: #36BDF8;
+  --color-gold-brand: #FFC83D;
+
+  --color-brand-50: #EEF4FF;
+  --color-brand-100: #DCE8FF;
+  --color-brand-200: #B9D1FF;
+  --color-brand-500: #2563EB;
+  --color-brand-600: #1746A2;
+  --color-brand-700: #133986;
+  --color-brand-800: #101B3D;
+  --color-brand-900: #0B122A;
+}
+
+@layer base {
+  html, body {
+    font-family: var(--font-sans);
+    background-color: #F4F7FC;
+    color: #101B3D;
+    transition: background-color 200ms cubic-bezier(0.16, 1, 0.3, 1),
+      color 200ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  html.dark,
+  html.dark body {
+    background-color: #091026;
+    color: #F1F5F9;
+  }
+
+  h1, h2, h3, h4 {
+    font-family: var(--font-display);
+  }
+
+  button, a, [role="tab"] {
+    -webkit-tap-highlight-color: transparent;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Smooth compositor-only animations */
+@keyframes dtc-fade-up {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 12px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes dtc-scale-in {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes dtc-float {
+  0%, 100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(0, -8px, 0);
+  }
+}
+
+@keyframes dtc-bar-progress {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+.animate-fade-up {
+  animation: dtc-fade-up 360ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-fade-up-delay {
+  animation: dtc-fade-up 440ms cubic-bezier(0.16, 1, 0.3, 1) 80ms both;
+}
+
+.animate-scale-in {
+  animation: dtc-scale-in 260ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-float-slow {
+  animation: dtc-float 6s ease-in-out infinite;
+}
+
+.animate-bar-progress {
+  animation: dtc-bar-progress 1.4s ease-in-out infinite;
+}
+
+/* Brand gradient utilities */
+.bg-brand-hero {
+  background: linear-gradient(135deg, #101B3D 0%, #1746A2 52%, #7545D6 100%);
+}
+
+.bg-brand-button {
+  background: linear-gradient(135deg, #1746A2 0%, #7545D6 100%);
+}
+
+.bg-brand-button:hover {
+  background: linear-gradient(135deg, #133986 0%, #6235BE 100%);
+}
+
+/* Soft scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #CBD5E1;
+  border-radius: 3px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #94A3B8;
+}
+
+html.dark ::-webkit-scrollbar-thumb {
+  background: #243563;
+}
+
+html.dark ::-webkit-scrollbar-thumb:hover {
+  background: #354D87;
+}
+
+/* Dark mode baseline surface harmonization for existing views */
+html.dark .bg-white {
+  background-color: #101B3D;
+}
+
+html.dark .bg-slate-50,
+html.dark .bg-slate-50\/50,
+html.dark .bg-slate-50\/70,
+html.dark .bg-slate-50\/80 {
+  background-color: #16244F;
+}
+
+html.dark .bg-slate-100,
+html.dark .bg-slate-200\/70 {
+  background-color: #192958;
+}
+
+html.dark .border-slate-200,
+html.dark .border-slate-200\/80,
+html.dark .border-slate-100,
+html.dark .border-slate-300 {
+  border-color: #243563;
+}
+
+html.dark .divide-slate-100 > :not(:first-child),
+html.dark .divide-slate-200 > :not(:first-child) {
+  border-color: #1D2D59;
+}
+
+html.dark .text-slate-900 {
+  color: #F8FAFC;
+}
+
+html.dark .text-slate-800 {
+  color: #E2E8F0;
+}
+
+html.dark .text-slate-700 {
+  color: #CBD5E1;
+}
+
+html.dark .text-slate-600 {
+  color: #94A3B8;
+}
+
+html.dark .text-slate-500 {
+  color: #94A3B8;
+}
+
+html.dark input:not([type="checkbox"]):not([type="radio"]),
+html.dark select,
+html.dark textarea {
+  background-color: #0D1633;
+  color: #F1F5F9;
+  border-color: #293D70;
+}
+
+html.dark input::placeholder,
+html.dark textarea::placeholder {
+  color: #64748B;
+}
+
+/* Mobile bottom safe-area helper */
+.pb-safe {
+  padding-bottom: max(0.35rem, env(safe-area-inset-bottom));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

@@ -1,0 +1,29 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    function isAdmin() {
+      return request.auth != null && (
+        (
+          request.auth.token.email_verified == true &&
+          request.auth.token.email in [
+            'tanmoydeka2026@gmail.com',
+            'dekatanmoy2007@gmail.com'
+          ]
+        ) ||
+        firestore.exists(/databases/ai-studio-dhanushtuitionce-2cb1f9f3-ce3c-4c24-9778-914acf943259/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    match /attendance-backups/{uid}/{fileName} {
+      allow read: if isAdmin();
+      allow write: if isAdmin() &&
+        request.auth.uid == uid &&
+        request.resource.size < 10 * 1024 * 1024 &&
+        request.resource.contentType == 'application/json';
+    }
+
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}

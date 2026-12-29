@@ -1,0 +1,177 @@
+{
+  "entities": {
+    "AttendanceRecord": {
+      "title": "AttendanceRecord",
+      "description": "Mirrored subject-wise attendance record for real-time Teacher sync",
+      "type": "object",
+      "properties": {
+        "studentId": {
+          "type": "integer",
+          "description": "Relational student ID from PostgreSQL"
+        },
+        "studentCode": {
+          "type": "string",
+          "description": "Student ID code (e.g., DTC-9-001)",
+          "maxLength": 40
+        },
+        "studentName": {
+          "type": "string",
+          "description": "Student full name",
+          "maxLength": 120
+        },
+        "classLevel": {
+          "type": "string",
+          "description": "Class level (e.g., Class 9, Class 10)",
+          "maxLength": 50
+        },
+        "subject": {
+          "type": "string",
+          "description": "Subject name or All Subjects",
+          "maxLength": 60
+        },
+        "date": {
+          "type": "string",
+          "description": "ISO date YYYY-MM-DD",
+          "format": "date",
+          "maxLength": 10
+        },
+        "status": {
+          "type": "string",
+          "description": "Attendance status",
+          "enum": ["Present", "Absent"]
+        },
+        "note": {
+          "type": "string",
+          "description": "Optional teacher remark",
+          "maxLength": 200
+        },
+        "markedByUid": {
+          "type": "string",
+          "description": "Firebase UID of the teacher who marked/updated the record",
+          "maxLength": 128
+        },
+        "markedByName": {
+          "type": "string",
+          "description": "Display name of teacher",
+          "maxLength": 120
+        },
+        "updatedAt": {
+          "type": "string",
+          "description": "Server timestamp of latest update",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "studentId",
+        "studentCode",
+        "studentName",
+        "classLevel",
+        "subject",
+        "date",
+        "status",
+        "note",
+        "markedByUid",
+        "markedByName",
+        "updatedAt"
+      ]
+    },
+    "AttendanceEditHistory": {
+      "title": "AttendanceEditHistory",
+      "description": "Immutable audit log for attendance mark, edit, and delete operations",
+      "type": "object",
+      "properties": {
+        "studentId": { "type": "integer", "description": "Relational student ID" },
+        "studentCode": { "type": "string", "maxLength": 40 },
+        "studentName": { "type": "string", "maxLength": 120 },
+        "classLevel": { "type": "string", "maxLength": 50 },
+        "subject": { "type": "string", "maxLength": 60 },
+        "date": { "type": "string", "format": "date", "maxLength": 10 },
+        "action": { "type": "string", "enum": ["marked", "edited", "deleted"] },
+        "previousStatus": { "type": "string", "enum": ["Present", "Absent", "None"] },
+        "newStatus": { "type": "string", "enum": ["Present", "Absent", "None"] },
+        "reason": { "type": "string", "maxLength": 240 },
+        "editedByUid": { "type": "string", "maxLength": 128 },
+        "editedByName": { "type": "string", "maxLength": 120 },
+        "editedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "studentId",
+        "studentCode",
+        "studentName",
+        "classLevel",
+        "subject",
+        "date",
+        "action",
+        "previousStatus",
+        "newStatus",
+        "reason",
+        "editedByUid",
+        "editedByName",
+        "editedAt"
+      ]
+    },
+    "AttendanceBackup": {
+      "title": "AttendanceBackup",
+      "description": "Metadata for attendance JSON snapshots stored in Firebase Cloud Storage",
+      "type": "object",
+      "properties": {
+        "fileName": { "type": "string", "maxLength": 140 },
+        "storagePath": { "type": "string", "maxLength": 260 },
+        "downloadUrl": { "type": "string", "maxLength": 1000 },
+        "label": { "type": "string", "maxLength": 120 },
+        "classLevel": { "type": "string", "maxLength": 50 },
+        "recordCount": { "type": "integer" },
+        "createdByUid": { "type": "string", "maxLength": 128 },
+        "createdByName": { "type": "string", "maxLength": 120 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "fileName",
+        "storagePath",
+        "downloadUrl",
+        "label",
+        "classLevel",
+        "recordCount",
+        "createdByUid",
+        "createdByName",
+        "createdAt"
+      ]
+    },
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Authorized admin/teacher UID document for RBAC",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string", "maxLength": 160 },
+        "name": { "type": "string", "maxLength": 120 },
+        "role": { "type": "string", "enum": ["admin", "teacher"] }
+      },
+      "required": ["email", "name", "role"]
+    }
+  },
+  "auth": {
+    "providers": ["google.com"]
+  },
+  "firestore": {
+    "/attendance/{recordId}": {
+      "schema": { "$ref": "#/entities/AttendanceRecord" },
+      "description": "Teacher-managed real-time attendance records keyed by date_studentId_subject"
+    },
+    "/attendanceEditHistory/{historyId}": {
+      "schema": { "$ref": "#/entities/AttendanceEditHistory" },
+      "description": "Immutable edit/delete audit log written exclusively by verified teacher/admin"
+    },
+    "/attendanceBackups/{backupId}": {
+      "schema": { "$ref": "#/entities/AttendanceBackup" },
+      "description": "Immutable metadata log of Cloud Storage JSON attendance backups"
+    },
+    "/admins/{adminUid}": {
+      "schema": { "$ref": "#/entities/AdminUser" },
+      "description": "Admin/Teacher RBAC whitelist (read-only by owner/admin, managed via console)"
+    },
+    "/test/{docId}": {
+      "schema": { "type": "object", "properties": {} },
+      "description": "Read-only connection probe document for signed-in users"
+    }
+  }
+}

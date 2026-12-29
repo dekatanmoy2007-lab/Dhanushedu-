@@ -1,0 +1,155 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ---------------------------------------------------------
+    // Helper Functions
+    // ---------------------------------------------------------
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9._-]+$');
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        (
+          request.auth.token.email_verified == true &&
+          request.auth.token.email in [
+            'tanmoydeka2026@gmail.com',
+            'dekatanmoy2007@gmail.com'
+          ]
+        ) ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isIsoDate(val) {
+      return val is string && val.size() == 10 && val.matches('^\\d{4}-\\d{2}-\\d{2}$');
+    }
+
+    function isValidStatus(val) {
+      return val == 'Present' || val == 'Absent';
+    }
+
+    function isValidHistoryStatus(val) {
+      return val == 'Present' || val == 'Absent' || val == 'None';
+    }
+
+    function isValidAttendance(data) {
+      return data.keys().hasAll([
+          'studentId', 'studentCode', 'studentName', 'classLevel',
+          'subject', 'date', 'status', 'note',
+          'markedByUid', 'markedByName', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'studentId', 'studentCode', 'studentName', 'classLevel',
+          'subject', 'date', 'status', 'note',
+          'markedByUid', 'markedByName', 'updatedAt'
+        ]) &&
+        data.studentId is int && data.studentId > 0 &&
+        data.studentCode is string && data.studentCode.size() >= 1 && data.studentCode.size() <= 40 &&
+        data.studentName is string && data.studentName.size() >= 1 && data.studentName.size() <= 120 &&
+        data.classLevel is string && data.classLevel.size() >= 1 && data.classLevel.size() <= 50 &&
+        data.subject is string && data.subject.size() >= 1 && data.subject.size() <= 60 &&
+        isIsoDate(data.date) &&
+        isValidStatus(data.status) &&
+        data.note is string && data.note.size() <= 200 &&
+        data.markedByUid is string && data.markedByUid == request.auth.uid && data.markedByUid.size() <= 128 &&
+        data.markedByName is string && data.markedByName.size() >= 1 && data.markedByName.size() <= 120 &&
+        data.updatedAt == request.time;
+    }
+
+    function isValidHistory(data) {
+      return data.keys().hasAll([
+          'studentId', 'studentCode', 'studentName', 'classLevel',
+          'subject', 'date', 'action', 'previousStatus', 'newStatus',
+          'reason', 'editedByUid', 'editedByName', 'editedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'studentId', 'studentCode', 'studentName', 'classLevel',
+          'subject', 'date', 'action', 'previousStatus', 'newStatus',
+          'reason', 'editedByUid', 'editedByName', 'editedAt'
+        ]) &&
+        data.studentId is int && data.studentId > 0 &&
+        data.studentCode is string && data.studentCode.size() >= 1 && data.studentCode.size() <= 40 &&
+        data.studentName is string && data.studentName.size() >= 1 && data.studentName.size() <= 120 &&
+        data.classLevel is string && data.classLevel.size() >= 1 && data.classLevel.size() <= 50 &&
+        data.subject is string && data.subject.size() >= 1 && data.subject.size() <= 60 &&
+        isIsoDate(data.date) &&
+        (data.action == 'marked' || data.action == 'edited' || data.action == 'deleted') &&
+        isValidHistoryStatus(data.previousStatus) &&
+        isValidHistoryStatus(data.newStatus) &&
+        data.reason is string && data.reason.size() <= 240 &&
+        data.editedByUid is string && data.editedByUid == request.auth.uid && data.editedByUid.size() <= 128 &&
+        data.editedByName is string && data.editedByName.size() >= 1 && data.editedByName.size() <= 120 &&
+        data.editedAt == request.time;
+    }
+
+    function isValidBackup(data) {
+      return data.keys().hasAll([
+          'fileName', 'storagePath', 'downloadUrl', 'label',
+          'classLevel', 'recordCount', 'createdByUid', 'createdByName', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'fileName', 'storagePath', 'downloadUrl', 'label',
+          'classLevel', 'recordCount', 'createdByUid', 'createdByName', 'createdAt'
+        ]) &&
+        data.fileName is string && data.fileName.size() >= 1 && data.fileName.size() <= 140 &&
+        data.storagePath is string && data.storagePath.size() >= 1 && data.storagePath.size() <= 260 &&
+        data.downloadUrl is string && data.downloadUrl.size() >= 1 && data.downloadUrl.size() <= 1000 &&
+        data.label is string && data.label.size() >= 1 && data.label.size() <= 120 &&
+        data.classLevel is string && data.classLevel.size() >= 1 && data.classLevel.size() <= 50 &&
+        data.recordCount is int && data.recordCount >= 0 &&
+        data.createdByUid is string && data.createdByUid == request.auth.uid && data.createdByUid.size() <= 128 &&
+        data.createdByName is string && data.createdByName.size() >= 1 && data.createdByName.size() <= 120 &&
+        data.createdAt == request.time;
+    }
+
+    // ---------------------------------------------------------
+    // Collections
+    // ---------------------------------------------------------
+    match /attendance/{recordId} {
+      allow get, list: if isAdmin();
+      allow create: if isAdmin() && isValidId(recordId) && isValidAttendance(request.resource.data);
+      allow update: if isAdmin() && isValidId(recordId) &&
+        isValidAttendance(request.resource.data) &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'studentCode', 'studentName', 'classLevel', 'subject',
+          'date', 'status', 'note', 'markedByUid', 'markedByName', 'updatedAt'
+        ]);
+      allow delete: if isAdmin() && isValidId(recordId);
+    }
+
+    match /attendanceEditHistory/{historyId} {
+      allow get, list: if isAdmin();
+      allow create: if isAdmin() && isValidId(historyId) && isValidHistory(request.resource.data);
+      // Immutable audit log — never allow edit or deletion
+      allow update, delete: if false;
+    }
+
+    match /attendanceBackups/{backupId} {
+      allow get, list: if isAdmin();
+      allow create: if isAdmin() && isValidId(backupId) && isValidBackup(request.resource.data);
+      allow update, delete: if false;
+    }
+
+    match /admins/{adminUid} {
+      allow get: if isSignedIn() && (request.auth.uid == adminUid || isAdmin());
+      allow list: if false;
+      allow write: if false;
+    }
+
+    match /test/{docId} {
+      allow get: if isSignedIn() && docId == 'connection';
+      allow list, write: if false;
+    }
+
+    // Default deny catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
