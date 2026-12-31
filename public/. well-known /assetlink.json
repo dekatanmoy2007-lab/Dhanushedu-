@@ -1,0 +1,8 @@
+[{
+      "relation": ["delegate_permission/common.handle_all_urls"],
+      "target": {
+        "namespace": "android_app",
+        "package_name": "studio.ai.dhanush_tuition_center.twa",
+        "sha256_cert_fingerprints": ["7C:6E:D3:DB:F5:D1:85:60:2A:1B:20:2D:0A:D7:55:83:F8:F8:E6:9A:EF:C9:D4:CB:7C:98:B6:D6:17:D2:D4:79"]
+      }
+    }]
