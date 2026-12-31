@@ -69,7 +69,7 @@ const FEATURES = [
 const FAQS = [
   {
     q: 'Which classes and subjects are taught at Dhanush Tuition Center?',
-    a: 'Dhanush Tuition Center provides focused coaching for Class 2 to Class 10, with dedicated digital portals and intensive board exam preparation for Class 9 and Class 10 in English, Mathematics, and Science.',
+    a: 'Dhanush Tuition Center provides focused coaching for Class 1 to Class 10, with dedicated digital portals and intensive board exam preparation for Class 9 and Class 10 in English, Mathematics, and Science.',
   },
   {
     q: 'How can students access study notes, online exams, and attendance?',
@@ -166,7 +166,7 @@ export function PublicWebsite({ onOpenLogin }: PublicWebsiteProps) {
             <div className="lg:col-span-6 space-y-6">
               <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/15 backdrop-blur-sm border border-white/20 text-xs font-semibold text-[#FFC83D]">
                 <Sparkles size={14} />
-                Best Coaching for Class 2 to 10 · Assam
+                Best Coaching for Class 1 to 10 · Assam
               </div>
 
               <h1 className="font-display text-3xl sm:text-5xl font-extrabold tracking-tight leading-[1.12]">
@@ -236,7 +236,7 @@ export function PublicWebsite({ onOpenLogin }: PublicWebsiteProps) {
         <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 -mt-8 relative z-20">
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
             {[
-              { label: 'Coaching Scope', value: 'Class 2 – 10', sub: 'Focused Class 9 & 10' },
+              { label: 'Coaching Scope', value: 'Class 1 – 10', sub: 'Focused Class 9 & 10' },
               { label: 'Core Subjects', value: subjects.slice(0, 3).join(' · '), sub: 'Concept-first teaching' },
               { label: 'Fee System', value: '12 Present Days', sub: 'Fair admission-based cycle' },
               { label: 'Digital Portal', value: '24/7 Access', sub: 'Notes, Exams & PYQ PDFs' },
@@ -386,7 +386,7 @@ export function PublicWebsite({ onOpenLogin }: PublicWebsiteProps) {
                 Join Dhanush Tuition Center Today
               </h2>
               <p className="text-sm text-blue-100">
-                Visit us at {CENTER_INFO.location} or reach out directly on phone / WhatsApp for Class 2 to 10 batch
+                Visit us at {CENTER_INFO.location} or reach out directly on phone / WhatsApp for Class 1 to 10 batch
                 timings and fee details.
               </p>
               <div className="flex flex-wrap items-center gap-4 pt-2 text-xs sm:text-sm font-mono">
