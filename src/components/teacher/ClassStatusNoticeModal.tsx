@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import {
+  AlertCircle,
   CalendarOff,
   CheckCircle2,
   Copy,
@@ -79,6 +80,7 @@ export function ClassStatusNoticeModal({
 
   const [timings, setTimings] = useState<string[]>([]);
   const [submitting, setSubmitting] = useState(false);
+  const [formError, setFormError] = useState<string | null>(null);
   const [recipients, setRecipients] = useState<RecipientItem[] | null>(null);
   const [sentIds, setSentIds] = useState<Set<number>>(new Set());
   const [copiedId, setCopiedId] = useState<number | 'all' | null>(null);
@@ -86,6 +88,7 @@ export function ClassStatusNoticeModal({
   useEffect(() => {
     if (!open) return;
     setMsgLang(lang);
+    setFormError(null);
     apiJson<{ timings: string[] }>('/api/teacher/notices/timings')
       .then((res) => setTimings(res.timings ?? []))
       .catch(() => {});
@@ -94,6 +97,7 @@ export function ClassStatusNoticeModal({
   const weekday = getWeekdayInfo(date);
   const dateFormatted = formatDateShort(date);
   const endDateFormatted = endDate && endDate > date ? formatDateShort(endDate) : null;
+  const effectiveTimeSlot = noticeType === 'holiday' ? 'all' : timeSlot;
 
   const buildMsg = (studentName?: string, studentTime?: string | null) =>
     buildClassStatusNoticeMessage({
@@ -102,7 +106,7 @@ export function ClassStatusNoticeModal({
       dateFormatted,
       endDateFormatted,
       classLevel,
-      classTime: studentTime ?? (timeSlot !== 'all' ? timeSlot : null),
+      classTime: studentTime ?? (effectiveTimeSlot !== 'all' ? effectiveTimeSlot : null),
       reason,
       language: msgLang,
     });
@@ -110,6 +114,7 @@ export function ClassStatusNoticeModal({
   const handlePrepare = async (e: React.FormEvent) => {
     e.preventDefault();
     setSubmitting(true);
+    setFormError(null);
     try {
       const res = await apiJson<{
         title: string;
@@ -121,9 +126,9 @@ export function ClassStatusNoticeModal({
         body: JSON.stringify({
           noticeType,
           date,
-          endDate: endDate && endDate > date ? endDate : null,
+          endDate: noticeType === 'holiday' && endDate && endDate > date ? endDate : null,
           classLevel,
-          timeSlot,
+          timeSlot: effectiveTimeSlot,
           scheduledOnly,
           reason: reason.trim(),
           sendInAppNotification: sendInApp,
@@ -138,7 +143,9 @@ export function ClassStatusNoticeModal({
           : 'No active students matched this schedule filter.',
       );
     } catch (err) {
-      notify('error', err instanceof Error ? err.message : 'Failed to create notice.');
+      const msg = err instanceof Error ? err.message : 'Failed to create notice.';
+      setFormError(msg);
+      notify('error', msg);
     } finally {
       setSubmitting(false);
     }
@@ -154,7 +161,19 @@ export function ClassStatusNoticeModal({
 
   const copyMessage = async (text: string, id: number | 'all') => {
     try {
-      await navigator.clipboard.writeText(text);
+      if (navigator.clipboard && window.isSecureContext) {
+        await navigator.clipboard.writeText(text);
+      } else {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.focus();
+        ta.select();
+        document.execCommand('copy');
+        ta.remove();
+      }
       setCopiedId(id);
       window.setTimeout(() => setCopiedId(null), 1800);
     } catch {
@@ -344,18 +363,25 @@ export function ClassStatusNoticeModal({
             </pre>
           </div>
 
+          {formError && (
+            <div className="p-3 rounded-xl border border-red-200 dark:border-red-800/60 bg-red-50 dark:bg-red-950/30 text-red-700 dark:text-red-300 text-xs flex items-start gap-2">
+              <AlertCircle size={15} className="shrink-0 mt-0.5" />
+              <span>{formError}</span>
+            </div>
+          )}
+
           <div className="pt-2 flex items-center justify-end gap-2.5 border-t border-slate-200 dark:border-[#243563]">
             <button
               type="button"
               onClick={onClose}
-              className="h-10 px-4 text-sm font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-[#16244F] rounded-lg"
+              className="h-10 px-4 text-sm font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-[#16244F] rounded-lg cursor-pointer"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={submitting}
-              className="h-10 px-5 text-sm font-bold text-white bg-gradient-to-r from-[#16A34A] to-[#15803D] hover:opacity-95 rounded-lg inline-flex items-center gap-2 shadow-sm disabled:opacity-60"
+              className="h-10 px-5 text-sm font-bold text-white bg-gradient-to-r from-[#16A34A] to-[#15803D] hover:opacity-95 rounded-lg inline-flex items-center gap-2 shadow-sm disabled:opacity-60 cursor-pointer"
             >
               {submitting ? <Loader2 size={16} className="animate-spin" /> : <Send size={15} />}
               Publish &amp; Open WhatsApp List

@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { X, AlertCircle, CheckCircle2, GraduationCap } from 'lucide-react';
 
 export function BrandLogo({ size = 36 }: { size?: number }) {
@@ -47,40 +48,46 @@ export function Modal({
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
     };
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
     window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', onKey);
+    };
   }, [open, onClose]);
 
-  if (!open) return null;
+  if (!open || typeof document === 'undefined') return null;
 
-  return (
+  return createPortal(
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#101B3D]/55 backdrop-blur-[3px] p-4"
+      className="fixed inset-0 z-[70] flex items-center justify-center bg-[#101B3D]/60 backdrop-blur-[3px] p-3 sm:p-4"
       onClick={onClose}
       role="dialog"
       aria-modal="true"
     >
       <div
-        className={`w-full ${maxWidth} max-h-[90vh] flex flex-col bg-white dark:bg-[#101B3D] rounded-2xl border border-slate-200 dark:border-[#243563] shadow-2xl animate-scale-in`}
+        className={`w-full ${maxWidth} max-h-[90dvh] flex flex-col bg-white dark:bg-[#101B3D] rounded-2xl border border-slate-200 dark:border-[#243563] shadow-2xl animate-scale-in`}
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-start justify-between gap-4 px-6 py-4 border-b border-slate-200 dark:border-[#243563]">
+        <div className="flex items-start justify-between gap-4 px-5 sm:px-6 py-4 border-b border-slate-200 dark:border-[#243563] shrink-0">
           <div className="min-w-0">
-            <h3 className="text-lg font-bold text-[#101B3D] dark:text-white truncate">{title}</h3>
+            <h3 className="text-base sm:text-lg font-bold text-[#101B3D] dark:text-white truncate">{title}</h3>
             {subtitle && <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">{subtitle}</p>}
           </div>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close modal"
-            className="p-1.5 rounded-xl text-slate-400 hover:text-[#101B3D] dark:hover:text-white hover:bg-slate-100 dark:hover:bg-[#192958] transition-colors shrink-0"
+            className="p-1.5 rounded-xl text-slate-400 hover:text-[#101B3D] dark:hover:text-white hover:bg-slate-100 dark:hover:bg-[#192958] transition-colors shrink-0 cursor-pointer"
           >
             <X size={18} />
           </button>
         </div>
-        <div className="px-6 py-5 overflow-y-auto flex-1">{children}</div>
+        <div className="px-5 sm:px-6 py-5 overflow-y-auto flex-1">{children}</div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 
@@ -139,7 +146,7 @@ export interface ToastItem {
 export function ToastContainer({ toasts, onDismiss }: { toasts: ToastItem[]; onDismiss: (id: number) => void }) {
   if (toasts.length === 0) return null;
   return (
-    <div className="fixed bottom-20 lg:bottom-5 right-4 z-[60] flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0">
+    <div className="fixed bottom-20 lg:bottom-5 right-4 z-[80] flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0">
       {toasts.map((t) => (
         <div
           key={t.id}
