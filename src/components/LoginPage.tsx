@@ -12,6 +12,7 @@ import {
   KeyRound,
   UserCheck,
   UserRound,
+  ArrowLeft,
 } from 'lucide-react';
 import { CENTER_INFO, type MediaLinkRecord } from '../shared/types.ts';
 import { BrandLogo } from './ui/Modal.tsx';
@@ -27,6 +28,8 @@ interface LoginPageProps {
   onTeacherIdLogin: (teacherId: string, password: string) => Promise<void>;
   authError: string | null;
   clearAuthError: () => void;
+  defaultRoleTab?: 'student' | 'teacher';
+  onBackToWebsite?: () => void;
 }
 
 export function LoginPage({
@@ -35,9 +38,15 @@ export function LoginPage({
   onTeacherIdLogin,
   authError,
   clearAuthError,
+  defaultRoleTab = 'student',
+  onBackToWebsite,
 }: LoginPageProps) {
   const { t } = useLanguage();
-  const [roleTab, setRoleTab] = useState<'student' | 'teacher'>('student');
+  const [roleTab, setRoleTab] = useState<'student' | 'teacher'>(defaultRoleTab);
+
+  useEffect(() => {
+    setRoleTab(defaultRoleTab);
+  }, [defaultRoleTab]);
 
   // Student login state
   const [username, setUsername] = useState('');
@@ -148,10 +157,22 @@ export function LoginPage({
                 </p>
               </div>
             </div>
-            <div className="shrink-0 hidden sm:flex items-center gap-2">
-              <LanguageToggle compact />
-              <ThemeToggle className="border-white/20 bg-white/10 text-[#FFC83D] hover:bg-white/20" />
-              <PWAInstallButton compact />
+            <div className="shrink-0 flex items-center gap-2">
+              {onBackToWebsite && (
+                <button
+                  type="button"
+                  onClick={onBackToWebsite}
+                  className="h-9 px-3 rounded-xl bg-white/15 hover:bg-white/25 border border-white/20 text-white text-xs font-semibold inline-flex items-center gap-1.5"
+                >
+                  <ArrowLeft size={14} />
+                  Website
+                </button>
+              )}
+              <div className="hidden sm:flex items-center gap-2">
+                <LanguageToggle compact />
+                <ThemeToggle className="border-white/20 bg-white/10 text-[#FFC83D] hover:bg-white/20" />
+                <PWAInstallButton compact />
+              </div>
             </div>
           </div>
 

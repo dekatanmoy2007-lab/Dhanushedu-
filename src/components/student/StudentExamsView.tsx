@@ -8,6 +8,7 @@ import {
   Eye,
   Download,
   FileText,
+  Trophy,
 } from 'lucide-react';
 import { apiJson, downloadAuthedFile, fetchCachedAuthedBlobUrl, prefetchAuthedFile } from '../../lib/api.ts';
 import { formatDateShort, formatFileSize } from '../../lib/format.ts';
@@ -19,6 +20,7 @@ import type {
 } from '../../shared/types.ts';
 import { EmptyState, Modal } from '../ui/Modal.tsx';
 import { PdfInlineViewer } from '../ui/PdfInlineViewer.tsx';
+import { ExamLeaderboardModal } from '../shared/ExamLeaderboardModal.tsx';
 
 export function StudentExamsView({
   classLevel,
@@ -40,6 +42,10 @@ export function StudentExamsView({
   const [answers, setAnswers] = useState<Record<number, ExamAnswerItem>>({});
   const [remainingSec, setRemainingSec] = useState<number | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [leaderboardTarget, setLeaderboardTarget] = useState<{ open: boolean; examId: number | null; title?: string }>({
+    open: false,
+    examId: null,
+  });
 
   const loadList = async () => {
     setLoading(true);
@@ -395,19 +401,30 @@ export function StudentExamsView({
   // Exam List View
   return (
     <div className="space-y-5">
-      <div className="inline-flex p-1 bg-slate-200/70 rounded-lg overflow-x-auto max-w-full">
-        {(['all', ...subjects] as const).map((sub) => (
-          <button
-            key={sub}
-            type="button"
-            onClick={() => setSubjectFilter(sub)}
-            className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap ${
-              subjectFilter === sub ? 'bg-white text-[#1E3A8A] shadow-xs' : 'text-slate-600 hover:text-slate-900'
-            }`}
-          >
-            {sub === 'all' ? 'All Subjects' : sub}
-          </button>
-        ))}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="inline-flex p-1 bg-slate-200/70 rounded-lg overflow-x-auto max-w-full">
+          {(['all', ...subjects] as const).map((sub) => (
+            <button
+              key={sub}
+              type="button"
+              onClick={() => setSubjectFilter(sub)}
+              className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap ${
+                subjectFilter === sub ? 'bg-white text-[#1E3A8A] shadow-xs' : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              {sub === 'all' ? 'All Subjects' : sub}
+            </button>
+          ))}
+        </div>
+
+        <button
+          type="button"
+          onClick={() => setLeaderboardTarget({ open: true, examId: null })}
+          className="h-9 px-3.5 text-xs font-semibold text-amber-900 bg-gradient-to-r from-[#FFC83D] to-[#F59E0B] hover:opacity-95 rounded-lg inline-flex items-center gap-1.5 shadow-xs whitespace-nowrap"
+        >
+          <Trophy size={14} />
+          Class Leaderboard
+        </button>
       </div>
 
       {/* Subject-Wise Summary Cards */}
@@ -534,18 +551,30 @@ export function StudentExamsView({
                             <span className="text-[11px] text-slate-400 tabular-nums">{formatDateShort(ex.createdAt)}</span>
                           )}
 
-                          <button
-                            type="button"
-                            onClick={() => openExam(ex.id)}
-                            className={`px-3.5 py-1.5 text-xs font-medium rounded-lg inline-flex items-center gap-1.5 whitespace-nowrap ${
-                              sub
-                                ? 'text-slate-700 bg-slate-100 hover:bg-slate-200'
-                                : 'text-white bg-[#1D4ED8] hover:bg-[#1E40AF]'
-                            }`}
-                          >
-                            {sub ? <Eye size={13} /> : <Play size={13} />}
-                            {sub ? 'View Result' : (ex.questionCount ?? 0) === 0 && ex.paperFileName ? 'Open Paper' : 'Start Exam'}
-                          </button>
+                          <div className="flex items-center gap-1.5 shrink-0">
+                            {sub && ex.resultsPublished && (
+                              <button
+                                type="button"
+                                onClick={() => setLeaderboardTarget({ open: true, examId: ex.id, title: ex.title })}
+                                className="px-2.5 py-1.5 text-xs font-medium text-amber-800 bg-amber-50 hover:bg-amber-100 rounded-lg inline-flex items-center gap-1 whitespace-nowrap"
+                              >
+                                <Trophy size={13} />
+                                Rank
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => openExam(ex.id)}
+                              className={`px-3.5 py-1.5 text-xs font-medium rounded-lg inline-flex items-center gap-1.5 whitespace-nowrap ${
+                                sub
+                                  ? 'text-slate-700 bg-slate-100 hover:bg-slate-200'
+                                  : 'text-white bg-[#1D4ED8] hover:bg-[#1E40AF]'
+                              }`}
+                            >
+                              {sub ? <Eye size={13} /> : <Play size={13} />}
+                              {sub ? 'View Result' : (ex.questionCount ?? 0) === 0 && ex.paperFileName ? 'Open Paper' : 'Start Exam'}
+                            </button>
+                          </div>
                         </div>
                       </div>
                     );
@@ -597,6 +626,16 @@ export function StudentExamsView({
           </div>
         )}
       </Modal>
+
+      <ExamLeaderboardModal
+        open={leaderboardTarget.open}
+        onClose={() => setLeaderboardTarget({ open: false, examId: null })}
+        role="student"
+        examId={leaderboardTarget.examId}
+        examTitle={leaderboardTarget.title}
+        defaultClass={classLevel}
+        notify={notify}
+      />
     </div>
   );
 }

@@ -17,14 +17,46 @@ export function getCurrentMonthISTClient(): string {
 
 export function formatDateShort(dateStr: string): string {
   if (!dateStr) return '—';
-  const [y, m, d] = dateStr.slice(0, 10).split('-').map(Number);
+  // Handle full ISO timestamps by converting into IST date parts first
+  const raw = String(dateStr).trim();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) {
+    const [y, m, d] = raw.split('-');
+    return `${d}/${m}/${y.slice(-2)}`;
+  }
+  const dt = new Date(raw);
+  if (!Number.isNaN(dt.getTime())) {
+    const parts = new Intl.DateTimeFormat('en-GB', {
+      day: '2-digit',
+      month: '2-digit',
+      year: '2-digit',
+      timeZone: 'Asia/Kolkata',
+    }).formatToParts(dt);
+    const day = parts.find((p) => p.type === 'day')?.value;
+    const month = parts.find((p) => p.type === 'month')?.value;
+    const year = parts.find((p) => p.type === 'year')?.value;
+    if (day && month && year) return `${day}/${month}/${year}`;
+  }
+  const [y, m, d] = raw.slice(0, 10).split('-').map(Number);
   if (!y || !m || !d) return dateStr;
-  return new Intl.DateTimeFormat('en-IN', {
+  return `${String(d).padStart(2, '0')}/${String(m).padStart(2, '0')}/${String(y).slice(-2)}`;
+}
+
+export function formatDateTimeShort(dateInput: Date | string = new Date()): string {
+  const dt = typeof dateInput === 'string' ? new Date(dateInput) : dateInput;
+  if (Number.isNaN(dt.getTime())) return String(dateInput);
+  const datePart = new Intl.DateTimeFormat('en-GB', {
     day: '2-digit',
-    month: 'short',
-    year: 'numeric',
+    month: '2-digit',
+    year: '2-digit',
     timeZone: 'Asia/Kolkata',
-  }).format(new Date(Date.UTC(y, m - 1, d, 12)));
+  }).format(dt);
+  const timePart = new Intl.DateTimeFormat('en-GB', {
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: true,
+    timeZone: 'Asia/Kolkata',
+  }).format(dt);
+  return `${datePart}, ${timePart}`;
 }
 
 export function formatMonthName(ym: string): string {

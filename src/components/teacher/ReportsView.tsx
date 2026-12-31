@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useState } from 'react';
-import { FileDown, FileSpreadsheet, FileBarChart } from 'lucide-react';
+import { FileDown, FileSpreadsheet, FileBarChart, FileText } from 'lucide-react';
 import { apiJson, downloadAuthedFile } from '../../lib/api.ts';
 import { exportReportAsPdf } from '../../lib/pdf.ts';
 import { getCurrentMonthISTClient, getTodayISTClient } from '../../lib/format.ts';
 import { useCatalog } from '../../hooks/useCatalog.ts';
-import type { ClassLevel } from '../../shared/types.ts';
+import type { ClassLevel, StudentProfile } from '../../shared/types.ts';
 import { EmptyState } from '../ui/Modal.tsx';
+import { ProgressReportModal } from './ProgressReportModal.tsx';
 
 type ReportType =
   | 'daily-attendance'
@@ -53,6 +54,9 @@ export function ReportsView({
   const [data, setData] = useState<ReportPayload | null>(null);
   const [loading, setLoading] = useState(true);
   const [exportingExcel, setExportingExcel] = useState(false);
+  const [studentsList, setStudentsList] = useState<StudentProfile[]>([]);
+  const [selectedStudentId, setSelectedStudentId] = useState<string>('');
+  const [reportModalOpen, setReportModalOpen] = useState(false);
 
   const effectiveClass = fixedClass ?? (classFilter === 'all' ? '' : classFilter);
 
@@ -82,6 +86,21 @@ export function ReportsView({
   useEffect(() => {
     loadReport();
   }, [reportType, month, date, year, effectiveClass]);
+
+  useEffect(() => {
+    const qs = new URLSearchParams();
+    if (effectiveClass) qs.set('classLevel', effectiveClass);
+    apiJson<{ students: StudentProfile[] }>(`/api/teacher/students?${qs.toString()}`)
+      .then((res) => {
+        setStudentsList(res.students);
+        if (res.students.length > 0) {
+          setSelectedStudentId((prev) =>
+            res.students.some((s) => String(s.id) === prev) ? prev : String(res.students[0].id),
+          );
+        }
+      })
+      .catch(() => {});
+  }, [effectiveClass]);
 
   const periodSuffix = reportType === 'daily-attendance' ? date : reportType === 'yearly-attendance' ? year : month;
 
@@ -119,8 +138,53 @@ export function ReportsView({
     }
   };
 
+  const selectedStudent = studentsList.find((s) => String(s.id) === selectedStudentId) ?? null;
+
   return (
     <div className="space-y-5">
+      {/* Smart Progress Report Card Quick Card */}
+      <div className="rounded-2xl p-4 sm:p-5 bg-gradient-to-r from-[#101B3D] via-[#1746A2] to-[#7545D6] text-white flex flex-col lg:flex-row lg:items-center justify-between gap-4 shadow-sm">
+        <div className="flex items-start gap-3">
+          <div className="w-10 h-10 rounded-xl bg-white/15 flex items-center justify-center shrink-0">
+            <FileText size={20} className="text-[#FFC83D]" />
+          </div>
+          <div>
+            <h3 className="font-display font-bold text-base">Smart Progress Report Card (PDF)</h3>
+            <p className="text-xs text-blue-100 mt-0.5">
+              One-click monthly PDF with attendance summary, exam marks, rank & teacher remarks.
+            </p>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2.5">
+          <select
+            value={selectedStudentId}
+            onChange={(e) => setSelectedStudentId(e.target.value)}
+            aria-label="Select student for progress report"
+            className="h-9 px-3 rounded-lg bg-white text-[#101B3D] text-xs font-medium min-w-[200px]"
+          >
+            {studentsList.length === 0 ? (
+              <option value="">No students found</option>
+            ) : (
+              studentsList.map((s) => (
+                <option key={s.id} value={String(s.id)}>
+                  {s.fullName} ({s.studentCode} · {s.classLevel})
+                </option>
+              ))
+            )}
+          </select>
+          <button
+            type="button"
+            disabled={!selectedStudent}
+            onClick={() => setReportModalOpen(true)}
+            className="h-9 px-4 rounded-lg bg-[#FFC83D] hover:bg-[#fbbf24] text-[#101B3D] text-xs font-bold inline-flex items-center gap-1.5 disabled:opacity-50 whitespace-nowrap shadow-xs"
+          >
+            <FileDown size={14} />
+            Generate Report Card
+          </button>
+        </div>
+      </div>
+
       {/* Report Type Tabs */}
       <div className="flex flex-wrap gap-1.5 p-1.5 bg-white border border-slate-200 rounded-xl">
         {REPORT_OPTIONS.map((opt) => (
@@ -272,6 +336,15 @@ export function ReportsView({
           </div>
         )}
       </div>
+
+      <ProgressReportModal
+        open={reportModalOpen}
+        onClose={() => setReportModalOpen(false)}
+        studentId={selectedStudent?.id ?? null}
+        studentName={selectedStudent?.fullName}
+        initialMonth={month}
+        notify={notify}
+      />
     </div>
   );
 }

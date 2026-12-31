@@ -15,6 +15,8 @@ import {
   X,
   Eye,
   Loader2,
+  Sparkles,
+  Trophy,
 } from 'lucide-react';
 import {
   apiFetch,
@@ -36,6 +38,9 @@ import type {
 } from '../../shared/types.ts';
 import { ConfirmDialog, EmptyState, Modal } from '../ui/Modal.tsx';
 import { PdfInlineViewer } from '../ui/PdfInlineViewer.tsx';
+import { AiQuizGeneratorModal } from './AiQuizGeneratorModal.tsx';
+import { ExamLeaderboardModal } from '../shared/ExamLeaderboardModal.tsx';
+import type { AiQuizGeneratedResult } from '../../shared/types.ts';
 
 function makeMcqQuestion(order: number): ExamQuestionRecord {
   return {
@@ -111,6 +116,13 @@ export function ExamsView({
   // Delete confirm
   const [deleteTarget, setDeleteTarget] = useState<ExamRecord | null>(null);
   const [deleting, setDeleting] = useState(false);
+
+  // AI Quiz Generator & Leaderboard modals
+  const [aiModalOpen, setAiModalOpen] = useState(false);
+  const [leaderboardTarget, setLeaderboardTarget] = useState<{ open: boolean; examId: number | null; title?: string }>({
+    open: false,
+    examId: null,
+  });
 
   const effectiveClass = fixedClass ?? (classFilter === 'all' ? '' : classFilter);
 
@@ -470,6 +482,22 @@ export function ExamsView({
         <div className="flex items-center gap-2 flex-wrap">
           <button
             type="button"
+            onClick={() => setAiModalOpen(true)}
+            className="h-9 px-3.5 text-xs font-semibold text-white bg-gradient-to-r from-[#7545D6] to-[#1746A2] hover:opacity-95 rounded-lg inline-flex items-center gap-1.5 whitespace-nowrap shadow-xs"
+          >
+            <Sparkles size={14} />
+            AI Quiz Generator
+          </button>
+          <button
+            type="button"
+            onClick={() => setLeaderboardTarget({ open: true, examId: null })}
+            className="h-9 px-3.5 text-xs font-semibold text-amber-800 dark:text-amber-200 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 hover:bg-amber-100 dark:hover:bg-amber-900/40 rounded-lg inline-flex items-center gap-1.5 whitespace-nowrap"
+          >
+            <Trophy size={14} />
+            Leaderboard
+          </button>
+          <button
+            type="button"
             onClick={() => openCreate('MCQ Quiz')}
             className="h-9 px-3.5 text-xs font-medium text-white bg-[#1D4ED8] hover:bg-[#1E40AF] rounded-lg inline-flex items-center gap-1.5 whitespace-nowrap"
           >
@@ -674,14 +702,25 @@ export function ExamsView({
                       </div>
 
                       <div className="pt-3 border-t border-slate-100 flex items-center justify-between gap-2">
-                        <button
-                          type="button"
-                          onClick={() => openSubmissions(ex.id)}
-                          className="px-3 py-1.5 text-xs font-medium text-[#1D4ED8] bg-blue-50 hover:bg-blue-100 rounded-lg inline-flex items-center gap-1.5 whitespace-nowrap"
-                        >
-                          <Users size={13} />
-                          Submissions ({ex.submissionCount ?? 0})
-                        </button>
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <button
+                            type="button"
+                            onClick={() => openSubmissions(ex.id)}
+                            className="px-3 py-1.5 text-xs font-medium text-[#1D4ED8] bg-blue-50 hover:bg-blue-100 rounded-lg inline-flex items-center gap-1.5 whitespace-nowrap"
+                          >
+                            <Users size={13} />
+                            Submissions ({ex.submissionCount ?? 0})
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setLeaderboardTarget({ open: true, examId: ex.id, title: ex.title })}
+                            title="View exam leaderboard"
+                            className="px-2.5 py-1.5 text-xs font-medium text-amber-800 bg-amber-50 hover:bg-amber-100 rounded-lg inline-flex items-center gap-1 whitespace-nowrap"
+                          >
+                            <Trophy size={13} />
+                            Rank
+                          </button>
+                        </div>
                         <div className="flex items-center gap-1">
                           <button
                             type="button"
@@ -1274,6 +1313,44 @@ export function ExamsView({
         loading={deleting}
         onConfirm={handleDeleteExam}
         onCancel={() => setDeleteTarget(null)}
+      />
+
+      <AiQuizGeneratorModal
+        open={aiModalOpen}
+        onClose={() => setAiModalOpen(false)}
+        defaultClass={fixedClass ?? (classFilter === 'all' ? (classes[0] ?? 'Class 9') : classFilter)}
+        defaultSubject={subjectFilter === 'all' ? (subjects[0] ?? 'Mathematics') : subjectFilter}
+        notify={notify}
+        onUseGenerated={({ classLevel: c, subject: s, examType: et, quiz }: { classLevel: ClassLevel; subject: Subject; examType: ExamType; quiz: AiQuizGeneratedResult }) => {
+          setEditingId(null);
+          setHasLockedSubs(false);
+          setClassLevel(c);
+          setSubject(s);
+          setExamType(et);
+          setTitle(quiz.title);
+          setInstructions(quiz.instructions);
+          setDurationMinutes(String(quiz.durationMinutes));
+          setPassingMarks(String(quiz.passingMarks));
+          setTotalMarksOverride('');
+          setPaperFile(null);
+          setExistingPaperName(null);
+          setExistingPaperSize(null);
+          setIsPublished(true);
+          setResultsPublished(true);
+          setQuestions(quiz.questions);
+          setEditorOpen(true);
+          notify('success', 'AI questions loaded into exam form. Review & save to publish!');
+        }}
+      />
+
+      <ExamLeaderboardModal
+        open={leaderboardTarget.open}
+        onClose={() => setLeaderboardTarget({ open: false, examId: null })}
+        role="teacher"
+        examId={leaderboardTarget.examId}
+        examTitle={leaderboardTarget.title}
+        defaultClass={fixedClass ?? (classFilter === 'all' ? 'all' : classFilter)}
+        notify={notify}
       />
     </div>
   );

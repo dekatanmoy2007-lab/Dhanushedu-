@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import {
   Users,
   CalendarCheck,
+  CalendarOff,
   IndianRupee,
   Receipt,
   ArrowRight,
@@ -31,6 +32,7 @@ import { useCatalog } from '../../hooks/useCatalog.ts';
 import { useLanguage } from '../../lib/i18n.tsx';
 import { useTheme } from '../../lib/theme.tsx';
 import { BrandLogo } from '../ui/Modal.tsx';
+import { ClassStatusNoticeModal } from './ClassStatusNoticeModal.tsx';
 import type { TeacherDashboardData } from '../../shared/types.ts';
 
 interface TeacherDashboardProps {
@@ -58,6 +60,7 @@ export function TeacherDashboard({
   const { isDark } = useTheme();
   const [data, setData] = useState<TeacherDashboardData | null>(null);
   const [loading, setLoading] = useState(true);
+  const [noticeModalOpen, setNoticeModalOpen] = useState(false);
 
   const load = async () => {
     setLoading(true);
@@ -236,10 +239,10 @@ export function TeacherDashboard({
             </div>
             <div className="min-w-0">
               <p className="text-xs font-semibold text-[#FFC83D]">
-                Welcome to Dhanush Tuition Center
+                Teacher Admin Portal
               </p>
               <h2 className="font-display text-2xl sm:text-3xl font-extrabold tracking-tight leading-tight truncate mt-0.5">
-                Hello, {userName}
+                Dhanush Tuition Center
               </h2>
               <p className="text-xs sm:text-sm text-blue-100 mt-1">
                 {formatDateShort(data.today)} · {formatMonthName(data.currentMonth)} Overview
@@ -248,6 +251,14 @@ export function TeacherDashboard({
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+            <button
+              type="button"
+              onClick={() => setNoticeModalOpen(true)}
+              className="h-10 px-3.5 rounded-xl bg-rose-500/25 hover:bg-rose-500/35 border border-rose-300/40 text-white text-xs font-semibold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap cursor-pointer"
+            >
+              <CalendarOff size={15} className="text-[#FFC83D]" />
+              Class Off / Holiday
+            </button>
             <button
               type="button"
               onClick={() => onNavigate('notifications')}
@@ -491,51 +502,62 @@ export function TeacherDashboard({
         </div>
       </section>
 
-      {/* Recent Activities */}
-      <section className="bg-white dark:bg-[#101B3D] border border-slate-200 dark:border-[#243563] rounded-2xl overflow-hidden shadow-sm">
-        <div className="px-5 py-4 border-b border-slate-200 dark:border-[#243563] flex items-center justify-between">
-          <div>
-            <h3 className="font-display text-base font-bold text-[#101B3D] dark:text-white">
-              {t('td.recentActivity')}
-            </h3>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
-              Latest student, attendance, fee, and note actions
-            </p>
-          </div>
-          <div className="w-8 h-8 rounded-xl bg-[#1746A2]/10 dark:bg-[#36BDF8]/15 text-[#1746A2] dark:text-[#36BDF8] flex items-center justify-center">
-            <Clock size={16} />
-          </div>
-        </div>
-
-        {data.recentActivities.length === 0 ? (
-          <div className="p-8 text-center text-sm text-slate-500 dark:text-slate-400">
-            No activities logged yet. Start by adding students in Class 9 or Class 10.
-          </div>
-        ) : (
-          <div className="divide-y divide-slate-100 dark:divide-[#1D2D59]">
-            {data.recentActivities.map((act) => (
-              <div
-                key={act.id}
-                className="px-5 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 hover:bg-slate-50/70 dark:hover:bg-[#16244F]/70 transition-colors"
-              >
-                <div className="min-w-0">
-                  <p className="text-sm text-[#101B3D] dark:text-slate-100 font-semibold truncate">
-                    {act.action}
-                    <span className="font-normal text-slate-500 dark:text-slate-400"> — {act.details}</span>
-                  </p>
-                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                    {act.actorName} ({act.actorRole === 'teacher' ? 'Teacher' : 'Student'})
-                    {act.classLevel ? ` · ${act.classLevel}` : ''}
-                  </p>
-                </div>
-                <span className="text-xs font-mono text-slate-400 tabular-nums shrink-0">
-                  {formatRelativeTime(act.createdAt)}
-                </span>
+      {/* Recent Activities (Students Only) */}
+      {(() => {
+        const studentActivities = data.recentActivities.filter((act) => act.actorRole === 'student');
+        return (
+          <section className="bg-white dark:bg-[#101B3D] border border-slate-200 dark:border-[#243563] rounded-2xl overflow-hidden shadow-sm">
+            <div className="px-5 py-4 border-b border-slate-200 dark:border-[#243563] flex items-center justify-between">
+              <div>
+                <h3 className="font-display text-base font-bold text-[#101B3D] dark:text-white">
+                  {t('td.recentActivity')}
+                </h3>
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  Latest student logins, exam submissions, and actions
+                </p>
               </div>
-            ))}
-          </div>
-        )}
-      </section>
+              <div className="w-8 h-8 rounded-xl bg-[#1746A2]/10 dark:bg-[#36BDF8]/15 text-[#1746A2] dark:text-[#36BDF8] flex items-center justify-center">
+                <Clock size={16} />
+              </div>
+            </div>
+
+            {studentActivities.length === 0 ? (
+              <div className="p-8 text-center text-sm text-slate-500 dark:text-slate-400">
+                No student activities logged yet. Student logins and exam submissions will appear here.
+              </div>
+            ) : (
+              <div className="divide-y divide-slate-100 dark:divide-[#1D2D59]">
+                {studentActivities.map((act) => (
+                  <div
+                    key={act.id}
+                    className="px-5 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 hover:bg-slate-50/70 dark:hover:bg-[#16244F]/70 transition-colors"
+                  >
+                    <div className="min-w-0">
+                      <p className="text-sm text-[#101B3D] dark:text-slate-100 font-semibold truncate">
+                        {act.action}
+                        <span className="font-normal text-slate-500 dark:text-slate-400"> — {act.details}</span>
+                      </p>
+                      <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                        {act.actorName} (Student)
+                        {act.classLevel ? ` · ${act.classLevel}` : ''}
+                      </p>
+                    </div>
+                    <span className="text-xs font-mono text-slate-400 tabular-nums shrink-0">
+                      {formatRelativeTime(act.createdAt)}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+        );
+      })()}
+
+      <ClassStatusNoticeModal
+        open={noticeModalOpen}
+        onClose={() => setNoticeModalOpen(false)}
+        notify={notify}
+      />
     </div>
   );
 }

@@ -29,6 +29,7 @@ import { useCatalog } from './hooks/useCatalog.ts';
 import { useLanguage } from './lib/i18n.tsx';
 import type { AuthState, StudentProfile, TeacherProfile } from './shared/types.ts';
 import { LoginPage } from './components/LoginPage.tsx';
+import { PublicWebsite } from './components/PublicWebsite.tsx';
 import { AppShell, type NavItem } from './components/AppShell.tsx';
 import { ToastContainer, BrandLogo, type ToastItem } from './components/ui/Modal.tsx';
 import { OfflineIndicator } from './components/OfflineIndicator.tsx';
@@ -72,6 +73,8 @@ export default function App() {
   const [activeTab, setActiveTab] = useState('dashboard');
   const [pendingNoteId, setPendingNoteId] = useState<number | null>(null);
   const [unreadNotifications, setUnreadNotifications] = useState(0);
+  const [showLogin, setShowLogin] = useState(false);
+  const [loginRolePreset, setLoginRolePreset] = useState<'student' | 'teacher'>('student');
 
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   const toastIdRef = useRef(1);
@@ -261,9 +264,32 @@ export default function App() {
   }
 
   if (!authState) {
+    if (!showLogin) {
+      return (
+        <>
+          <PublicWebsite
+            onOpenLogin={(role = 'student') => {
+              setAuthError(null);
+              setLoginRolePreset(role);
+              setShowLogin(true);
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
+          />
+          <OfflineIndicator />
+          <ToastContainer toasts={toasts} onDismiss={dismissToast} />
+        </>
+      );
+    }
+
     return (
       <>
         <LoginPage
+          defaultRoleTab={loginRolePreset}
+          onBackToWebsite={() => {
+            setAuthError(null);
+            setShowLogin(false);
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+          }}
           onStudentLogin={handleStudentLogin}
           onTeacherGoogleLogin={handleTeacherGoogleLogin}
           onTeacherIdLogin={handleTeacherIdLogin}

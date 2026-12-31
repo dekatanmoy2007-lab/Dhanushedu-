@@ -494,3 +494,155 @@ export interface AppApkInfo {
   notes: string | null;
   updatedAt: string | null;
 }
+
+export interface AiQuizGenerateRequest {
+  classLevel: ClassLevel;
+  subject: Subject;
+  topic: string;
+  examType: ExamType;
+  difficulty: 'Easy' | 'Medium' | 'Hard';
+  questionCount: number;
+  language: 'English' | 'Assamese' | 'Hindi';
+  includeDescriptive?: boolean;
+}
+
+export interface AiQuizGeneratedResult {
+  title: string;
+  instructions: string;
+  durationMinutes: number;
+  passingMarks: number;
+  questions: ExamQuestionRecord[];
+}
+
+export interface ProgressReportExamItem {
+  examId: number;
+  title: string;
+  subject: Subject;
+  examType: ExamType;
+  date: string;
+  totalMarks: number;
+  passingMarks: number;
+  scoredMarks: number;
+  percentage: number;
+  grade: string;
+  gradingStatus: 'graded' | 'pending_review';
+  rank?: number | null;
+  totalParticipants?: number | null;
+  teacherFeedback?: string | null;
+}
+
+export interface ProgressReportCardData {
+  month: string;
+  generatedAt: string;
+  student: {
+    id: number;
+    studentCode: string;
+    fullName: string;
+    fatherName: string;
+    phone: string;
+    classLevel: ClassLevel;
+    subjects: Subject[];
+    joiningDate: string;
+    batchName?: string | null;
+    classTime?: string | null;
+  };
+  attendance: {
+    presentDays: number;
+    absentDays: number;
+    totalClasses: number;
+    attendancePercent: number;
+    overallPresentDays: number;
+    subjectBreakdown: Array<{
+      subject: Subject;
+      present: number;
+      absent: number;
+      total: number;
+      percent: number;
+    }>;
+  };
+  exams: ProgressReportExamItem[];
+  examSummary: {
+    totalExamsTaken: number;
+    totalMarksPossible: number;
+    totalMarksScored: number;
+    averagePercent: number;
+    overallGrade: string;
+    classRank?: number | null;
+    classTotalStudents?: number | null;
+  };
+  defaultRemarks: string;
+  teacherRemarks?: string;
+}
+
+export interface ExamLeaderboardEntry {
+  rank: number;
+  studentId: number;
+  studentCode: string;
+  studentName: string;
+  classLevel: ClassLevel;
+  examsCount: number;
+  totalScore: number;
+  maxMarks: number;
+  percentage: number;
+  gradingStatus?: 'graded' | 'pending_review';
+  submittedAt?: string | null;
+  pointsAheadOfNext: number;
+  nextStudentName: string | null;
+  pointsBehindLeader: number;
+  aheadOfCount: number;
+  isCurrentStudent?: boolean;
+}
+
+export interface ExamLeaderboardResponse {
+  scope: 'exam' | 'overall';
+  title: string;
+  classLevel: string;
+  subject?: string;
+  maxMarks?: number;
+  examId?: number;
+  totalParticipants: number;
+  entries: ExamLeaderboardEntry[];
+}
+
+export interface StudentFullProfileData {
+  student: StudentProfile;
+  attendance: {
+    overallPresent: number;
+    overallAbsent: number;
+    overallTotal: number;
+    overallPercent: number;
+    currentMonth: string;
+    monthPresent: number;
+    monthAbsent: number;
+    monthTotal: number;
+    monthPercent: number;
+    monthlyTrend: Array<{
+      month: string;
+      label: string;
+      present: number;
+      absent: number;
+      percent: number;
+    }>;
+    subjectBreakdown: Array<{
+      subject: Subject;
+      present: number;
+      absent: number;
+      total: number;
+      percent: number;
+    }>;
+    recentHistory: AttendanceRecord[];
+  };
+  fees: StudentFeeSummary | null;
+  exams: {
+    totalTaken: number;
+    totalMarksPossible: number;
+    totalMarksScored: number;
+    averagePercent: number;
+    overallGrade: string;
+    classRank: number | null;
+    classTotalStudents: number | null;
+    items: ProgressReportExamItem[];
+  };
+}
+
+

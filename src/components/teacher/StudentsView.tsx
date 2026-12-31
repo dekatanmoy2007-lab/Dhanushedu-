@@ -12,6 +12,8 @@ import {
   MessageSquare,
   Download,
   Clock,
+  FileText,
+  Eye,
 } from 'lucide-react';
 import { apiJson } from '../../lib/api.ts';
 import { formatDateShort, formatINR, formatSubjectFeesBreakdown, getTodayISTClient } from '../../lib/format.ts';
@@ -28,6 +30,8 @@ import type {
 } from '../../shared/types.ts';
 import { ConfirmDialog, EmptyState, Modal } from '../ui/Modal.tsx';
 import { LanguageToggle } from '../ui/LanguageSwitcher.tsx';
+import { ProgressReportModal } from './ProgressReportModal.tsx';
+import { StudentFullDetailsModal } from './StudentFullDetailsModal.tsx';
 
 interface StudentsViewProps {
   fixedClass?: ClassLevel;
@@ -117,6 +121,8 @@ export function StudentsView({ fixedClass, notify }: StudentsViewProps) {
   const [form, setForm] = useState<FormState>(emptyForm(fixedClass ?? 'Class 9'));
   const [defaultSubjectFees, setDefaultSubjectFees] = useState<Record<string, number>>({});
   const [saving, setSaving] = useState(false);
+  const [reportTarget, setReportTarget] = useState<StudentProfile | null>(null);
+  const [detailStudentId, setDetailStudentId] = useState<number | null>(null);
 
   const [credentialsModal, setCredentialsModal] = useState<{
     fullName: string;
@@ -604,12 +610,16 @@ export function StudentsView({ fixedClass, notify }: StudentsViewProps) {
               </thead>
               <tbody className="divide-y divide-slate-100 text-sm">
                 {students.map((stu) => (
-                  <tr key={stu.id} className="hover:bg-slate-50/70 transition-colors">
+                  <tr
+                    key={stu.id}
+                    onClick={() => setDetailStudentId(stu.id)}
+                    className="hover:bg-blue-50/50 transition-colors cursor-pointer"
+                  >
                     <td className="py-3 px-4 font-mono text-xs font-medium text-[#1E3A8A] tabular-nums whitespace-nowrap">
                       {stu.studentCode}
                     </td>
                     <td className="py-3 px-4">
-                      <p className="font-medium text-slate-900 whitespace-nowrap">
+                      <p className="font-semibold text-[#1746A2] hover:underline whitespace-nowrap">
                         {stu.fullName}
                         {!stu.active && <span className="ml-2 text-xs font-normal text-slate-400">(Inactive)</span>}
                       </p>
@@ -657,8 +667,29 @@ export function StudentsView({ fixedClass, notify }: StudentsViewProps) {
                     <td className="py-3 px-4 text-xs text-slate-500 whitespace-nowrap tabular-nums">
                       {formatDateShort(stu.joiningDate)}
                     </td>
-                    <td className="py-3 px-4 text-right whitespace-nowrap">
+                    <td
+                      className="py-3 px-4 text-right whitespace-nowrap"
+                      onClick={(e) => e.stopPropagation()}
+                    >
                       <div className="inline-flex items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={() => setDetailStudentId(stu.id)}
+                          title="View Full Student Details"
+                          aria-label="View Full Details"
+                          className="p-1.5 rounded-md text-[#1746A2] hover:text-white hover:bg-[#1746A2] transition-colors"
+                        >
+                          <Eye size={15} />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setReportTarget(stu)}
+                          title="Smart Progress Report Card (PDF)"
+                          aria-label="Progress Report Card"
+                          className="p-1.5 rounded-md text-[#7545D6] hover:text-white hover:bg-[#7545D6] transition-colors"
+                        >
+                          <FileText size={15} />
+                        </button>
                         <button
                           type="button"
                           onClick={() => {
@@ -1180,6 +1211,31 @@ export function StudentsView({ fixedClass, notify }: StudentsViewProps) {
         loading={deleting}
         onConfirm={handleDelete}
         onCancel={() => setDeleteTarget(null)}
+      />
+
+      {/* Smart Progress Report Card PDF Modal */}
+      <ProgressReportModal
+        open={Boolean(reportTarget)}
+        onClose={() => setReportTarget(null)}
+        studentId={reportTarget?.id ?? null}
+        studentName={reportTarget?.fullName}
+        notify={notify}
+      />
+
+      {/* Student Full 360 Details Modal */}
+      <StudentFullDetailsModal
+        open={Boolean(detailStudentId)}
+        onClose={() => setDetailStudentId(null)}
+        studentId={detailStudentId}
+        notify={notify}
+        onEditStudent={(stu) => {
+          setDetailStudentId(null);
+          openEditModal(stu);
+        }}
+        onOpenReportCard={(stu) => {
+          setDetailStudentId(null);
+          setReportTarget(stu);
+        }}
       />
     </div>
   );

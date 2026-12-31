@@ -258,3 +258,84 @@ export function buildFacultyContactMessage(
   }
   return `Namaste ${name}, I am contacting you from Dhanush Tuition Center.`;
 }
+
+export type ClassStatusNoticeType = 'cancelled' | 'no_class' | 'holiday';
+
+export function buildClassStatusNoticeMessage(params: {
+  studentName?: string;
+  noticeType: ClassStatusNoticeType;
+  dateFormatted: string;
+  endDateFormatted?: string | null;
+  classLevel?: string;
+  classTime?: string | null;
+  reason?: string;
+  language?: MessageLanguage;
+}): string {
+  const lang = params.language ?? 'en';
+  const dateRange =
+    params.endDateFormatted && params.endDateFormatted !== params.dateFormatted
+      ? `${params.dateFormatted} to ${params.endDateFormatted}`
+      : params.dateFormatted;
+
+  if (lang === 'hi') {
+    const typeLabel =
+      params.noticeType === 'holiday'
+        ? 'अवकाश (छुट्टी)'
+        : params.noticeType === 'no_class'
+          ? 'आज कक्षा नहीं होगी'
+          : 'कक्षा रद्द (Class Cancelled)';
+    const lines = [
+      params.studentName ? `प्रिय ${params.studentName},` : 'प्रिय छात्र एवं अभिभावक,',
+      ``,
+      `📢 *${CENTER_INFO.name} — आवश्यक सूचना*`,
+      `सूचना: *${typeLabel}*`,
+      `दिनांक: ${dateRange}`,
+    ];
+    if (params.classLevel && params.classLevel !== 'all') lines.push(`कक्षा: ${params.classLevel}`);
+    if (params.classTime && params.classTime !== 'all') lines.push(`समय: ${params.classTime}`);
+    if (params.reason?.trim()) lines.push(`कारण: ${params.reason.trim()}`);
+    lines.push(``, `कृपया घर पर नियमित रिवीजन करते रहें। धन्यवाद!`, `- ${CENTER_INFO.shortName} (${CENTER_INFO.phones[0]})`);
+    return lines.join('\n');
+  }
+
+  if (lang === 'as') {
+    const typeLabel =
+      params.noticeType === 'holiday'
+        ? 'বন্ধ (ছুটী)'
+        : params.noticeType === 'no_class'
+          ? 'আজি শ্ৰেণী নহয়'
+          : 'শ্ৰেণী বাতিল (Class Cancelled)';
+    const lines = [
+      params.studentName ? `প্ৰিয় ${params.studentName},` : 'প্ৰিয় ছাত্ৰ-ছাত্ৰী আৰু অভিভাৱক,',
+      ``,
+      `📢 *${CENTER_INFO.name} — জৰুৰী জাননী*`,
+      `জাননী: *${typeLabel}*`,
+      `তাৰিখ: ${dateRange}`,
+    ];
+    if (params.classLevel && params.classLevel !== 'all') lines.push(`শ্ৰেণী: ${params.classLevel}`);
+    if (params.classTime && params.classTime !== 'all') lines.push(`সময়: ${params.classTime}`);
+    if (params.reason?.trim()) lines.push(`কাৰণ: ${params.reason.trim()}`);
+    lines.push(``, `অনুগ্ৰহ কৰি ঘৰত নিয়মীয়াকৈ পঢ়া-শুনা কৰিব। ধন্যবাদ!`, `- ${CENTER_INFO.shortName} (${CENTER_INFO.phones[0]})`);
+    return lines.join('\n');
+  }
+
+  const typeLabel =
+    params.noticeType === 'holiday'
+      ? 'Holiday Notice'
+      : params.noticeType === 'no_class'
+        ? 'No Class Notice'
+        : 'Class Cancelled';
+  const lines = [
+    params.studentName ? `Dear ${params.studentName},` : 'Dear Student & Parent,',
+    ``,
+    `📢 *${CENTER_INFO.name} — Important Notice*`,
+    `Status: *${typeLabel}*`,
+    `Date: ${dateRange}`,
+  ];
+  if (params.classLevel && params.classLevel !== 'all') lines.push(`Class: ${params.classLevel}`);
+  if (params.classTime && params.classTime !== 'all') lines.push(`Time Slot: ${params.classTime}`);
+  if (params.reason?.trim()) lines.push(`Reason: ${params.reason.trim()}`);
+  lines.push(``, `Please revise your chapters at home. Thank you!`, `- ${CENTER_INFO.shortName} (${CENTER_INFO.phones[0]})`);
+  return lines.join('\n');
+}
+

@@ -39,6 +39,7 @@ import {
 import { exportReportAsPdf } from '../../lib/pdf.ts';
 import { useCatalog } from '../../hooks/useCatalog.ts';
 import { useLanguage } from '../../lib/i18n.tsx';
+import { getWeekdayInfo, isStudentScheduledOnDate } from '../../shared/schedule.ts';
 import type {
   AbsentStudentEntry,
   AttendanceBackupMetadata,
@@ -64,6 +65,9 @@ interface DailyItem {
   batchName?: string | null;
   classDays?: string | null;
   classTime?: string | null;
+  joiningDate?: string;
+  isScheduledOnDate?: boolean;
+  hasJoinedByDate?: boolean;
   record: {
     id: number;
     subject?: AttendanceSubject;
@@ -137,6 +141,7 @@ export function AttendanceView({
   const [timingFilter, setTimingFilter] = useState<string>('all');
   const [search, setSearch] = useState('');
   const [groupBySchedule, setGroupBySchedule] = useState<boolean>(true);
+  const [scheduledOnly, setScheduledOnly] = useState<boolean>(true);
   const [date, setDate] = useState(getTodayISTClient());
   const [month, setMonth] = useState(getCurrentMonthISTClient());
   const [year, setYear] = useState(getTodayISTClient().slice(0, 4));
@@ -197,6 +202,7 @@ export function AttendanceView({
       const res = await apiJson<{
         date: string;
         subject: AttendanceSubject;
+        weekday?: { short: string; full: string; index: number } | null;
         enrollmentCounts?: Record<string, number>;
         batches?: string[];
         timings?: string[];
@@ -326,7 +332,24 @@ export function AttendanceView({
     };
   }, [date, teacherFirebaseReady]);
 
-  const activeSourceList = mode === 'daily' ? dailyItems : monthlyRows;
+  const selectedWeekday = useMemo(() => getWeekdayInfo(date), [date]);
+
+  const dailySchedulePool = useMemo(
+    () =>
+      dailyItems.filter((item) => {
+        const scheduled =
+          item.isScheduledOnDate ?? isStudentScheduledOnDate(item.classDays, date);
+        const joined = item.hasJoinedByDate ?? true;
+        // Keep already-marked records visible so teachers can edit/review them
+        return (scheduled && joined) || Boolean(item.record);
+      }),
+    [dailyItems, date],
+  );
+
+  const hiddenByScheduleCount = Math.max(0, dailyItems.length - dailySchedulePool.length);
+  const effectiveDailyItems = scheduledOnly ? dailySchedulePool : dailyItems;
+
+  const activeSourceList = mode === 'daily' ? effectiveDailyItems : monthlyRows;
 
   const batchCounts = useMemo(() => {
     const map = new Map<string, number>();
@@ -384,7 +407,7 @@ export function AttendanceView({
 
   const filteredDailyItems = useMemo(
     () =>
-      dailyItems.filter((item) => {
+      effectiveDailyItems.filter((item) => {
         if (
           !matchesFilterValue(item.batchName, batchFilter) ||
           !matchesFilterValue(item.classTime, timingFilter)
@@ -398,7 +421,7 @@ export function AttendanceView({
           (item.fatherName ?? '').toLowerCase().includes(normalizedSearch)
         );
       }),
-    [dailyItems, batchFilter, timingFilter, normalizedSearch],
+    [effectiveDailyItems, batchFilter, timingFilter, normalizedSearch],
   );
 
   const filteredMonthlyRows = useMemo(
@@ -1643,15 +1666,36 @@ export function AttendanceView({
               </div>
 
               {mode === 'daily' && (
-                <label className="inline-flex items-center gap-2 text-xs font-medium text-slate-700 cursor-pointer shrink-0 select-none">
-                  <input
-                    type="checkbox"
-                    checked={groupBySchedule}
-                    onChange={(e) => setGroupBySchedule(e.target.checked)}
-                    className="w-4 h-4 accent-[#1D4ED8] rounded"
-                  />
-                  {t('att.groupBySchedule')}
-                </label>
+                <div className="flex flex-wrap items-center gap-3 shrink-0">
+                  {selectedWeekday && (
+                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#1746A2]/8 text-[#1746A2] border border-[#1746A2]/15 text-[11px] font-semibold">
+                      {selectedWeekday.full} · {dailySchedulePool.length} scheduled
+                      {scheduledOnly && hiddenByScheduleCount > 0 && (
+                        <span className="text-slate-500 font-medium">
+                          · {hiddenByScheduleCount} off-day hidden
+                        </span>
+                      )}
+                    </span>
+                  )}
+                  <label className="inline-flex items-center gap-2 text-xs font-medium text-slate-700 cursor-pointer shrink-0 select-none">
+                    <input
+                      type="checkbox"
+                      checked={scheduledOnly}
+                      onChange={(e) => setScheduledOnly(e.target.checked)}
+                      className="w-4 h-4 accent-[#1D4ED8] rounded"
+                    />
+                    Scheduled Only
+                  </label>
+                  <label className="inline-flex items-center gap-2 text-xs font-medium text-slate-700 cursor-pointer shrink-0 select-none">
+                    <input
+                      type="checkbox"
+                      checked={groupBySchedule}
+                      onChange={(e) => setGroupBySchedule(e.target.checked)}
+                      className="w-4 h-4 accent-[#1D4ED8] rounded"
+                    />
+                    {t('att.groupBySchedule')}
+                  </label>
+                </div>
               )}
             </div>
           </>

@@ -39,6 +39,8 @@ import {
 } from '../lib/security.ts';
 import { buildExcelReport } from './excel.ts';
 import { registerExamsAndMediaRoutes } from './examsAndMediaRoutes.ts';
+import { registerProgressAndLeaderboardRoutes } from './progressAndLeaderboardRoutes.ts';
+import { getWeekdayInfo, isStudentScheduledOnDate } from '../shared/schedule.ts';
 import {
   getAbsentStudents,
   getAttendanceDashboard,
@@ -1182,7 +1184,12 @@ export function registerApiRoutes(app: Express) {
         };
       });
 
-      const logs = await db.select().from(activityLogs).orderBy(desc(activityLogs.createdAt)).limit(15);
+      const logs = await db
+        .select()
+        .from(activityLogs)
+        .where(eq(activityLogs.actorRole, 'student'))
+        .orderBy(desc(activityLogs.createdAt))
+        .limit(15);
 
       const catalog = await getCenterCatalog();
       const subjectCounts: Record<string, { total: number; class9: number; class10: number; presentToday: number }> = {};
@@ -1613,6 +1620,262 @@ export function registerApiRoutes(app: Express) {
     }
   });
 
+  app.get('/api/teacher/students/:id/full-profile', requireTeacher, async (req: AuthRequest, res: Response) => {
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id) || id <= 0) {
+      res.status(400).json({ error: 'Invalid student ID.' });
+      return;
+    }
+
+    try {
+      const [studentRow] = await db.select().from(students).where(eq(students.id, id)).limit(1);
+      if (!studentRow) {
+        res.status(404).json({ error: 'Student not found.' });
+        return;
+      }
+
+      const currentMonth = getCurrentMonthIST();
+      const [scheduleMap, subjectFeesMap, feeList, allAttRows, studentSubs] = await Promise.all([
+        getStudentScheduleMap(),
+        getStudentSubjectFeesMap(),
+        computeFeeSummaries(currentMonth, undefined, id),
+        db
+          .select()
+          .from(attendance)
+          .where(eq(attendance.studentId, id))
+          .orderBy(desc(attendance.date), desc(attendance.id)),
+        db
+          .select({
+            examId: examSubmissions.examId,
+            title: exams.title,
+            subject: exams.subject,
+            examType: exams.examType,
+            totalMarks: exams.totalMarks,
+            passingMarks: exams.passingMarks,
+            totalScore: examSubmissions.totalScore,
+            gradingStatus: examSubmissions.gradingStatus,
+            teacherFeedback: examSubmissions.teacherFeedback,
+            submittedAt: examSubmissions.submittedAt,
+          })
+          .from(examSubmissions)
+          .innerJoin(exams, eq(examSubmissions.examId, exams.id))
+          .where(eq(examSubmissions.studentId, id))
+          .orderBy(desc(examSubmissions.submittedAt)),
+      ]);
+
+      const sched = scheduleMap.get(id);
+      const sFees = subjectFeesMap.get(id);
+
+      const eligibleAtt = allAttRows.filter((a) => !studentRow.joiningDate || a.date >= studentRow.joiningDate);
+      const overallPresent = eligibleAtt.filter((a) => a.status === 'Present').length;
+      const overallAbsent = eligibleAtt.filter((a) => a.status === 'Absent').length;
+      const overallTotal = overallPresent + overallAbsent;
+      const overallPercent = overallTotal > 0 ? Math.round((overallPresent / overallTotal) * 100) : 0;
+
+      const monthAtt = eligibleAtt.filter((a) => a.date.startsWith(currentMonth));
+      const monthPresent = monthAtt.filter((a) => a.status === 'Present').length;
+      const monthAbsent = monthAtt.filter((a) => a.status === 'Absent').length;
+      const monthTotal = monthPresent + monthAbsent;
+      const monthPercent = monthTotal > 0 ? Math.round((monthPresent / monthTotal) * 100) : 0;
+
+      // 6-month attendance trend for graph
+      const recentMonths = getRecentMonths(currentMonth, 6);
+      const monthlyTrend = recentMonths.map((m) => {
+        const mRows = eligibleAtt.filter((a) => a.date.startsWith(m));
+        const present = mRows.filter((a) => a.status === 'Present').length;
+        const absent = mRows.filter((a) => a.status === 'Absent').length;
+        const total = present + absent;
+        const label = new Intl.DateTimeFormat('en-IN', { month: 'short', timeZone: 'Asia/Kolkata' }).format(
+          new Date(Date.UTC(Number(m.slice(0, 4)), Number(m.slice(5, 7)) - 1, 15)),
+        );
+        return {
+          month: m,
+          label,
+          present,
+          absent,
+          percent: total > 0 ? Math.round((present / total) * 100) : 0,
+        };
+      });
+
+      const subjSet = Array.from(
+        new Set([
+          ...(studentRow.subjects ?? []),
+          ...eligibleAtt.map((a) => a.subject).filter((s) => s !== 'All Subjects'),
+        ]),
+      );
+      const subjectBreakdown = subjSet.map((subj) => {
+        const rows = eligibleAtt.filter((a) => a.subject === subj || a.subject === 'All Subjects');
+        const present = rows.filter((a) => a.status === 'Present').length;
+        const absent = rows.filter((a) => a.status === 'Absent').length;
+        const total = present + absent;
+        return {
+          subject: subj,
+          present,
+          absent,
+          total,
+          percent: total > 0 ? Math.round((present / total) * 100) : 0,
+        };
+      });
+
+      // Exam ranks per exam & overall class rank
+      const gradeFor = (pct: number) => {
+        if (pct >= 90) return 'A+';
+        if (pct >= 80) return 'A';
+        if (pct >= 70) return 'B+';
+        if (pct >= 60) return 'B';
+        if (pct >= 50) return 'C';
+        if (pct >= 35) return 'D';
+        return 'F';
+      };
+
+      const examIds = studentSubs.map((s) => s.examId);
+      const rankByExam = new Map<number, { rank: number; total: number }>();
+      if (examIds.length > 0) {
+        const peerSubs = await db
+          .select({
+            examId: examSubmissions.examId,
+            studentId: examSubmissions.studentId,
+            totalScore: examSubmissions.totalScore,
+            submittedAt: examSubmissions.submittedAt,
+          })
+          .from(examSubmissions)
+          .where(inArray(examSubmissions.examId, examIds));
+
+        for (const eid of examIds) {
+          const peers = peerSubs
+            .filter((p) => p.examId === eid)
+            .sort((a, b) => {
+              if (b.totalScore !== a.totalScore) return b.totalScore - a.totalScore;
+              return a.submittedAt.getTime() - b.submittedAt.getTime();
+            });
+          const idx = peers.findIndex((p) => p.studentId === id);
+          if (idx >= 0) rankByExam.set(eid, { rank: idx + 1, total: peers.length });
+        }
+      }
+
+      // Compute overall class rank
+      const classExams = await db
+        .select({ id: exams.id, totalMarks: exams.totalMarks })
+        .from(exams)
+        .where(eq(exams.classLevel, studentRow.classLevel));
+      let classRank: number | null = null;
+      let classTotalStudents: number | null = null;
+      if (classExams.length > 0) {
+        const classExamIds = classExams.map((e) => e.id);
+        const marksMap = new Map(classExams.map((e) => [e.id, e.totalMarks]));
+        const allClassSubs = await db
+          .select({
+            examId: examSubmissions.examId,
+            studentId: examSubmissions.studentId,
+            totalScore: examSubmissions.totalScore,
+          })
+          .from(examSubmissions)
+          .innerJoin(students, eq(examSubmissions.studentId, students.id))
+          .where(and(inArray(examSubmissions.examId, classExamIds), eq(students.active, true)));
+        const agg = new Map<number, { scored: number; max: number }>();
+        for (const sub of allClassSubs) {
+          const prev = agg.get(sub.studentId) ?? { scored: 0, max: 0 };
+          prev.scored += sub.totalScore;
+          prev.max += marksMap.get(sub.examId) ?? 0;
+          agg.set(sub.studentId, prev);
+        }
+        const ranked = Array.from(agg.entries())
+          .map(([sid, v]) => ({ sid, pct: v.max > 0 ? v.scored / v.max : 0, scored: v.scored }))
+          .sort((a, b) => (b.pct !== a.pct ? b.pct - a.pct : b.scored - a.scored));
+        classTotalStudents = ranked.length || null;
+        const myIdx = ranked.findIndex((r) => r.sid === id);
+        if (myIdx >= 0) classRank = myIdx + 1;
+      }
+
+      const examItems = studentSubs.map((s) => {
+        const pct = s.totalMarks > 0 ? Math.round((s.totalScore / s.totalMarks) * 100) : 0;
+        const rk = rankByExam.get(s.examId);
+        return {
+          examId: s.examId,
+          title: s.title,
+          subject: s.subject,
+          examType: s.examType as 'MCQ Quiz' | 'Full Marks Exam' | 'Class Test',
+          date: s.submittedAt.toISOString(),
+          totalMarks: s.totalMarks,
+          passingMarks: s.passingMarks,
+          scoredMarks: s.totalScore,
+          percentage: pct,
+          grade: gradeFor(pct),
+          gradingStatus: s.gradingStatus as 'graded' | 'pending_review',
+          rank: rk?.rank ?? null,
+          totalParticipants: rk?.total ?? null,
+          teacherFeedback: s.teacherFeedback,
+        };
+      });
+
+      const totalMarksPossible = examItems.reduce((sum, e) => sum + e.totalMarks, 0);
+      const totalMarksScored = examItems.reduce((sum, e) => sum + e.scoredMarks, 0);
+      const averagePercent =
+        totalMarksPossible > 0 ? Math.round((totalMarksScored / totalMarksPossible) * 100) : 0;
+
+      res.json({
+        profile: {
+          student: {
+            id: studentRow.id,
+            studentCode: studentRow.studentCode,
+            fullName: studentRow.fullName,
+            fatherName: studentRow.fatherName,
+            phone: studentRow.phone,
+            classLevel: studentRow.classLevel,
+            subjects: studentRow.subjects ?? [],
+            joiningDate: studentRow.joiningDate,
+            monthlyFee: studentRow.monthlyFee,
+            subjectFees: sFees,
+            username: studentRow.username,
+            active: studentRow.active,
+            batchName: sched?.batchName ?? null,
+            classDays: sched?.classDays ?? null,
+            classTime: sched?.classTime ?? null,
+            createdAt: studentRow.createdAt.toISOString(),
+          },
+          attendance: {
+            overallPresent,
+            overallAbsent,
+            overallTotal,
+            overallPercent,
+            currentMonth,
+            monthPresent,
+            monthAbsent,
+            monthTotal,
+            monthPercent,
+            monthlyTrend,
+            subjectBreakdown,
+            recentHistory: allAttRows.slice(0, 40).map((a) => ({
+              id: a.id,
+              studentId: a.studentId,
+              classLevel: a.classLevel,
+              subject: a.subject,
+              date: a.date,
+              status: a.status as 'Present' | 'Absent',
+              markedBy: a.markedBy as 'student' | 'teacher',
+              markedAt: a.markedAt.toISOString(),
+              note: a.note,
+            })),
+          },
+          fees: feeList[0] ?? null,
+          exams: {
+            totalTaken: examItems.length,
+            totalMarksPossible,
+            totalMarksScored,
+            averagePercent,
+            overallGrade: examItems.length > 0 ? gradeFor(averagePercent) : 'N/A',
+            classRank,
+            classTotalStudents,
+            items: examItems,
+          },
+        },
+      });
+    } catch (err) {
+      console.error('Full student profile error:', err);
+      res.status(500).json({ error: 'Failed to load full student details.' });
+    }
+  });
+
   app.delete('/api/teacher/students/:id', requireTeacher, async (req: AuthRequest, res: Response) => {
     const id = Number(req.params.id);
     if (!Number.isInteger(id) || id <= 0) {
@@ -1682,6 +1945,8 @@ export function registerApiRoutes(app: Express) {
         const classTime = sched?.classTime?.trim() || null;
         if (batchName) batchSet.add(batchName);
         if (classTime) timingSet.add(classTime);
+        const isScheduledOnDate = isStudentScheduledOnDate(classDays, date);
+        const hasJoinedByDate = !s.joiningDate || s.joiningDate <= date;
         return {
           studentId: s.id,
           studentCode: s.studentCode,
@@ -1690,9 +1955,12 @@ export function registerApiRoutes(app: Express) {
           classLevel: s.classLevel,
           subjects: s.subjects,
           subject: subjectParam,
+          joiningDate: s.joiningDate,
           batchName,
           classDays,
           classTime,
+          isScheduledOnDate,
+          hasJoinedByDate,
           record: a
             ? {
                 id: a.id,
@@ -1711,8 +1979,9 @@ export function registerApiRoutes(app: Express) {
 
       const batches = Array.from(batchSet).sort((a, b) => a.localeCompare(b));
       const timings = Array.from(timingSet).sort((a, b) => a.localeCompare(b));
+      const weekday = getWeekdayInfo(date);
 
-      res.json({ date, subject: subjectParam, enrollmentCounts, batches, timings, items });
+      res.json({ date, weekday, subject: subjectParam, enrollmentCounts, batches, timings, items });
     } catch (err) {
       console.error('Fetch attendance error:', err);
       res.status(500).json({ error: 'Failed to load attendance.' });
@@ -3509,6 +3778,142 @@ export function registerApiRoutes(app: Express) {
     }
   });
 
+  // ---------------- TEACHER: CLASS CANCEL / HOLIDAY WHATSAPP NOTICE ----------------
+  app.post('/api/teacher/notices/class-status', requireTeacher, async (req: AuthRequest, res: Response) => {
+    const schema = z.object({
+      noticeType: z.enum(['cancelled', 'no_class', 'holiday']),
+      date: dateSchema,
+      endDate: dateSchema.optional().nullable(),
+      classLevel: z.string().trim().max(60).optional().default('all'),
+      timeSlot: z.string().trim().max(80).optional().default('all'),
+      scheduledOnly: z.boolean().optional().default(false),
+      reason: z.string().trim().max(400).optional().default(''),
+      sendInAppNotification: z.boolean().optional().default(true),
+    });
+
+    const parsed = schema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.issues[0]?.message ?? 'Invalid notice details.' });
+      return;
+    }
+
+    const d = parsed.data;
+    try {
+      const targetClass = d.classLevel && d.classLevel !== 'all' ? d.classLevel : null;
+      const allStudents = await db
+        .select()
+        .from(students)
+        .where(targetClass ? and(eq(students.active, true), eq(students.classLevel, targetClass)) : eq(students.active, true))
+        .orderBy(students.classLevel, students.fullName);
+
+      const scheduleMap = await getStudentScheduleMap();
+      const recipients = allStudents
+        .map((s) => {
+          const sched = scheduleMap.get(s.id);
+          return {
+            studentId: s.id,
+            studentCode: s.studentCode,
+            fullName: s.fullName,
+            fatherName: s.fatherName,
+            phone: s.phone,
+            classLevel: s.classLevel,
+            batchName: sched?.batchName?.trim() || null,
+            classDays: sched?.classDays?.trim() || null,
+            classTime: sched?.classTime?.trim() || null,
+          };
+        })
+        .filter((s) => {
+          if (d.timeSlot && d.timeSlot !== 'all' && (s.classTime ?? '') !== d.timeSlot) {
+            return false;
+          }
+          if (d.scheduledOnly && !isStudentScheduledOnDate(s.classDays, d.date)) {
+            return false;
+          }
+          return true;
+        });
+
+      const fmtDate = (iso: string) => {
+        const [y, m, day] = iso.split('-');
+        return y && m && day ? `${day}/${m}/${y.slice(-2)}` : iso;
+      };
+      const dateText =
+        d.endDate && d.endDate !== d.date ? `${fmtDate(d.date)} – ${fmtDate(d.endDate)}` : fmtDate(d.date);
+      const label =
+        d.noticeType === 'holiday'
+          ? 'Holiday Notice'
+          : d.noticeType === 'no_class'
+            ? 'No Class Today'
+            : 'Class Cancelled';
+      const title = `${label} (${dateText})`;
+      const message = [
+        targetClass ? `Class: ${targetClass}` : 'All Classes',
+        d.timeSlot && d.timeSlot !== 'all' ? `Time: ${d.timeSlot}` : null,
+        d.reason ? `Reason: ${d.reason}` : `${label} scheduled for ${dateText}.`,
+      ]
+        .filter(Boolean)
+        .join(' · ');
+
+      if (d.sendInAppNotification && recipients.length > 0) {
+        const isFilteredSubset =
+          (d.timeSlot && d.timeSlot !== 'all') || d.scheduledOnly;
+        if (!isFilteredSubset) {
+          await createNotification({
+            recipientType: targetClass ? classToRecipientKey(targetClass) : 'all',
+            category: 'announcement',
+            title,
+            message,
+          });
+        } else {
+          await Promise.all(
+            recipients.map((r) =>
+              createNotification({
+                recipientType: 'student',
+                studentId: r.studentId,
+                category: 'announcement',
+                title,
+                message,
+              }),
+            ),
+          );
+        }
+      }
+
+      await logActivity(
+        'teacher',
+        req.teacher!.name,
+        title,
+        `Prepared WhatsApp notice for ${recipients.length} student(s)`,
+        targetClass,
+      );
+
+      res.json({
+        title,
+        message,
+        recipientCount: recipients.length,
+        recipients,
+      });
+    } catch (err) {
+      console.error('Class status notice error:', err);
+      res.status(500).json({ error: 'Failed to prepare class notice.' });
+    }
+  });
+
+  app.get('/api/teacher/notices/timings', requireTeacher, async (_req: AuthRequest, res: Response) => {
+    try {
+      const scheduleMap = await getStudentScheduleMap();
+      const timings = new Set<string>();
+      for (const s of scheduleMap.values()) {
+        if (s.classTime?.trim()) timings.add(s.classTime.trim());
+      }
+      res.json({ timings: Array.from(timings).sort((a, b) => a.localeCompare(b)) });
+    } catch (err) {
+      console.error('Load timings error:', err);
+      res.status(500).json({ error: 'Failed to load timings.' });
+    }
+  });
+
   // Register Exams (Class 9 & 10 MCQ / Full Marks) & Teacher Media Links routes
   registerExamsAndMediaRoutes(app);
+  // Register AI Quiz Generator, Smart Progress Report Card & Exam Leaderboard routes
+  registerProgressAndLeaderboardRoutes(app);
 }
