@@ -1,0 +1,22 @@
+{
+  "appId": "studio.ai.dhanush_tuition_center.twa",
+  "appName": "Dhanush Tuition Center",
+  "webDir": "dist",
+  "server": {
+    "url": "https://ais-pre-g5k3bo2ttec2kq4dz6zekh-1043874813753.asia-northeast1.run.app",
+    "androidScheme": "https",
+    "cleartext": false
+  },
+  "android": {
+    "backgroundColor": "#101B3D",
+    "allowMixedContent": false,
+    "captureInput": true,
+    "webContentsDebuggingEnabled": false
+  },
+  "plugins": {
+    "SplashScreen": {
+      "backgroundColor": "#101B3D",
+      "showSpinner": false
+    }
+  }
+}
