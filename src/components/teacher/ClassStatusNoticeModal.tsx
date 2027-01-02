@@ -24,6 +24,7 @@ import { getWeekdayInfo } from '../../shared/schedule.ts';
 import { useCatalog } from '../../hooks/useCatalog.ts';
 import { useLanguage } from '../../lib/i18n.tsx';
 import { Modal } from '../ui/Modal.tsx';
+import { DatePickerInput } from '../ui/DatePickerInput.tsx';
 import { LanguageToggle } from '../ui/LanguageSwitcher.tsx';
 
 interface RecipientItem {
@@ -245,11 +246,11 @@ export function ClassStatusNoticeModal({
               <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
                 Date {weekday ? `(${weekday.full})` : ''} *
               </label>
-              <input
-                type="date"
+              <DatePickerInput
                 required
                 value={date}
-                onChange={(e) => setDate(e.target.value)}
+                onChange={setDate}
+                ariaLabel="Notice Date (DD/MM/YY)"
                 className="w-full h-10 px-3 rounded-lg border border-slate-300 dark:border-[#243563] bg-white dark:bg-[#101B3D] text-sm font-mono text-slate-900 dark:text-white"
               />
             </div>
@@ -259,11 +260,12 @@ export function ClassStatusNoticeModal({
                 <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
                   End Date (Optional, for multi-day)
                 </label>
-                <input
-                  type="date"
+                <DatePickerInput
                   min={date}
                   value={endDate}
-                  onChange={(e) => setEndDate(e.target.value)}
+                  onChange={setEndDate}
+                  placeholder="DD/MM/YY"
+                  ariaLabel="End Date (DD/MM/YY)"
                   className="w-full h-10 px-3 rounded-lg border border-slate-300 dark:border-[#243563] bg-white dark:bg-[#101B3D] text-sm font-mono text-slate-900 dark:text-white"
                 />
               </div>

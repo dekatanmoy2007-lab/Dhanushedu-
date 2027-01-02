@@ -6,6 +6,7 @@ import { getCurrentMonthISTClient, getTodayISTClient } from '../../lib/format.ts
 import { useCatalog } from '../../hooks/useCatalog.ts';
 import type { ClassLevel, StudentProfile } from '../../shared/types.ts';
 import { EmptyState } from '../ui/Modal.tsx';
+import { DatePickerInput } from '../ui/DatePickerInput.tsx';
 import { ProgressReportModal } from './ProgressReportModal.tsx';
 
 type ReportType =
@@ -224,11 +225,11 @@ export function ReportsView({
           )}
 
           {reportType === 'daily-attendance' ? (
-            <input
-              type="date"
+            <DatePickerInput
               value={date}
-              onChange={(e) => setDate(e.target.value)}
-              className="h-9 px-3 rounded-lg border border-slate-300 bg-white text-xs font-mono text-slate-800"
+              onChange={setDate}
+              ariaLabel="Report Date (DD/MM/YY)"
+              className="h-9 px-3 rounded-lg border border-slate-300 bg-white text-xs font-mono text-slate-800 min-w-[132px]"
             />
           ) : reportType === 'yearly-attendance' ? (
             <select

@@ -625,6 +625,12 @@ async function buildReportPayload(type: string, month: string, date: string, cla
   const classLabel = classFilter ?? 'All Classes';
   const year = yearParam && /^\d{4}$/.test(yearParam) ? yearParam : month.slice(0, 4);
 
+  const fmtDateShort = (iso: string | null | undefined) => {
+    if (!iso) return '—';
+    const [y, m, d] = String(iso).slice(0, 10).split('-');
+    return y && m && d ? `${d}/${m}/${y.slice(-2)}` : String(iso);
+  };
+
   if (type === 'students') {
     const rows = await db
       .select()
@@ -643,7 +649,7 @@ async function buildReportPayload(type: string, month: string, date: string, cla
         s.classLevel,
         s.subjects.join(', '),
         s.phone,
-        s.joiningDate,
+        fmtDateShort(s.joiningDate),
         s.monthlyFee,
         s.active ? 'Active' : 'Inactive',
       ]),
@@ -675,7 +681,7 @@ async function buildReportPayload(type: string, month: string, date: string, cla
     for (const s of studentRows) {
       const list = attByStu.get(s.id) ?? [];
       if (list.length === 0) {
-        rows.push([s.studentCode, s.fullName, s.classLevel, '—', date, 'Not Marked', '—', '—']);
+        rows.push([s.studentCode, s.fullName, s.classLevel, '—', fmtDateShort(date), 'Not Marked', '—', '—']);
       } else {
         for (const a of list) {
           if (a.status === 'Present') present += 1;
@@ -685,7 +691,7 @@ async function buildReportPayload(type: string, month: string, date: string, cla
             s.fullName,
             s.classLevel,
             a.subject,
-            date,
+            fmtDateShort(date),
             a.status,
             a.markedBy,
             new Date(a.markedAt).toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit' }),
@@ -696,7 +702,7 @@ async function buildReportPayload(type: string, month: string, date: string, cla
 
     return {
       title: 'Daily Subject-Wise Attendance Report',
-      subtitle: `${classLabel} · Date: ${date}`,
+      subtitle: `${classLabel} · Date: ${fmtDateShort(date)}`,
       headers: ['Student ID', 'Full Name', 'Class', 'Subject', 'Date', 'Status', 'Marked By', 'Time (IST)'],
       rows,
       summaryLine: `Present Entries: ${present} | Absent Entries: ${absent} | Total Students: ${studentRows.length}`,
@@ -740,7 +746,7 @@ async function buildReportPayload(type: string, month: string, date: string, cla
       const c = countMap.get(s.id) ?? { present: 0, absent: 0 };
       const total = c.present + c.absent;
       const pct = total > 0 ? Math.round((c.present / total) * 100) : 0;
-      return [s.studentCode, s.fullName, s.classLevel, s.joiningDate, c.present, c.absent, total, `${pct}%`];
+      return [s.studentCode, s.fullName, s.classLevel, fmtDateShort(s.joiningDate), c.present, c.absent, total, `${pct}%`];
     });
 
     return {
@@ -758,7 +764,7 @@ async function buildReportPayload(type: string, month: string, date: string, cla
       r.studentCode,
       r.fullName,
       r.classLevel,
-      r.joiningDate,
+      fmtDateShort(r.joiningDate),
       r.subjects.join(', '),
       r.presentDays,
       r.absentDays,
@@ -786,7 +792,7 @@ async function buildReportPayload(type: string, month: string, date: string, cla
       subtitle: `${classLabel} · ${formatMonthLabel(month)}`,
       headers: ['Date', 'Student ID', 'Full Name', "Father's Name", 'Class', 'Subject', 'Phone', 'Batch / Timing', 'Note'],
       rows: absEntries.map((a) => [
-        a.date,
+        fmtDateShort(a.date),
         a.studentCode,
         a.fullName,
         a.fatherName,
@@ -822,7 +828,7 @@ async function buildReportPayload(type: string, month: string, date: string, cla
         s.amountPaid,
         s.remainingBalance,
         s.status,
-        s.lastPaymentDate ?? '—',
+        s.lastPaymentDate ? fmtDateShort(s.lastPaymentDate) : '—',
       ]),
       summaryLine: `Total Fee: ₹${totalExpected.toLocaleString('en-IN')} | Collected: ₹${totalPaid.toLocaleString('en-IN')} | Balance Due: ₹${totalPending.toLocaleString('en-IN')}`,
     };

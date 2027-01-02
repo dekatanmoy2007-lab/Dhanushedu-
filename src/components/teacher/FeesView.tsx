@@ -34,6 +34,7 @@ import type {
   StudentFeeSummary,
 } from '../../shared/types.ts';
 import { ConfirmDialog, EmptyState, Modal } from '../ui/Modal.tsx';
+import { DatePickerInput } from '../ui/DatePickerInput.tsx';
 import { FeeReceiptModal } from '../fees/FeeReceiptModal.tsx';
 import { LanguageToggle } from '../ui/LanguageSwitcher.tsx';
 
@@ -796,12 +797,12 @@ export function FeesView({
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <label className="block text-xs font-medium text-slate-700 mb-1">Payment Date *</label>
-                <input
-                  type="date"
+                <DatePickerInput
                   required
                   value={payDate}
-                  onChange={(e) => setPayDate(e.target.value)}
-                  className="w-full h-10 px-3 rounded-lg border border-slate-300 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-[#2563EB]/25 focus:border-[#2563EB]"
+                  onChange={setPayDate}
+                  ariaLabel="Payment Date (DD/MM/YY)"
+                  className="w-full h-10 px-3 rounded-lg border border-slate-300 bg-white text-sm font-mono text-slate-900"
                 />
               </div>
               <div>

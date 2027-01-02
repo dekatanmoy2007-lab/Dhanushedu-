@@ -53,6 +53,7 @@ import type {
   YearlyAttendanceRow,
 } from '../../shared/types.ts';
 import { ConfirmDialog, EmptyState, Modal } from '../ui/Modal.tsx';
+import { DatePickerInput } from '../ui/DatePickerInput.tsx';
 
 interface DailyItem {
   studentId: number;
@@ -524,7 +525,7 @@ export function AttendanceView({
   const markSingle = async (item: DailyItem, status: AttendanceStatus) => {
     // Prevent accidental duplicate overwrite when already marked with same status
     if (item.record && item.record.status === status) {
-      notify('error', `${item.fullName} is already marked ${status} for ${dailySubject} on ${date}. Use Edit to add a note or change status.`);
+      notify('error', `${item.fullName} is already marked ${status} for ${dailySubject} on ${formatDateShort(date)}. Use Edit to add a note or change status.`);
       return;
     }
 
@@ -589,7 +590,7 @@ export function AttendanceView({
         }).catch(() => {});
       }
 
-      notify('success', `Marked ${status} for ${item.fullName} (${dailySubject}, ${date}).`);
+      notify('success', `Marked ${status} for ${item.fullName} (${dailySubject}, ${formatDateShort(date)}).`);
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Failed to mark attendance.';
       notify('error', msg);
@@ -700,7 +701,7 @@ export function AttendanceView({
         }).catch(() => {});
       }
 
-      notify('success', `Deleted attendance record for ${deleted.fullName} (${dailySubject}, ${date}).`);
+      notify('success', `Deleted attendance record for ${deleted.fullName} (${dailySubject}, ${formatDateShort(date)}).`);
       setDeleteTarget(null);
     } catch (err) {
       notify('error', err instanceof Error ? err.message : 'Failed to delete attendance.');
@@ -750,7 +751,7 @@ export function AttendanceView({
 
       notify(
         'success',
-        `Marked ${res.count} student${res.count === 1 ? '' : 's'} Present in ${scopeLabel} (${dailySubject}, ${date}).`,
+        `Marked ${res.count} student${res.count === 1 ? '' : 's'} Present in ${scopeLabel} (${dailySubject}, ${formatDateShort(date)}).`,
       );
     } catch (err) {
       notify('error', err instanceof Error ? err.message : 'Failed to save bulk attendance.');
@@ -859,7 +860,7 @@ export function AttendanceView({
       if (mode === 'daily') {
         exportReportAsPdf({
           title: `Daily Attendance Register — ${dailySubject}`,
-          subtitle: `${classLabel} · Date: ${date}`,
+          subtitle: `${classLabel} · Date: ${formatDateShort(date)}`,
           headers: ['Student ID', 'Student Name', 'Class', 'Batch / Timing', 'Status', 'Marked By', 'Note'],
           rows: filteredDailyItems.map((i) => [
             i.studentCode,
@@ -882,7 +883,7 @@ export function AttendanceView({
             r.studentCode,
             r.fullName,
             r.classLevel,
-            r.joiningDate ?? '—',
+            r.joiningDate ? formatDateShort(r.joiningDate) : '—',
             r.presentDays,
             r.absentDays,
             r.totalClasses ?? r.totalMarked,
@@ -904,7 +905,7 @@ export function AttendanceView({
             r.studentCode,
             r.fullName,
             r.classLevel,
-            r.joiningDate,
+            formatDateShort(r.joiningDate),
             r.subjects.join(', '),
             r.presentDays,
             r.absentDays,
@@ -917,10 +918,10 @@ export function AttendanceView({
       } else if (mode === 'absent') {
         exportReportAsPdf({
           title: 'Absent Students List',
-          subtitle: `${classLabel} · ${absentScope === 'date' ? `Date: ${date}` : formatMonthName(month)}`,
+          subtitle: `${classLabel} · ${absentScope === 'date' ? `Date: ${formatDateShort(date)}` : formatMonthName(month)}`,
           headers: ['Date', 'Student ID', 'Student Name', "Father's Name", 'Class', 'Subject', 'Phone', 'Note'],
           rows: filteredAbsentEntries.map((a) => [
-            a.date,
+            formatDateShort(a.date),
             a.studentCode,
             a.fullName,
             a.fatherName,
@@ -1350,11 +1351,11 @@ export function AttendanceView({
           )}
 
           {mode === 'daily' && (
-            <input
-              type="date"
+            <DatePickerInput
               value={date}
-              onChange={(e) => setDate(e.target.value)}
-              className="h-9 px-3 rounded-lg border border-slate-300 bg-white text-xs font-mono text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#2563EB]/25 focus:border-[#2563EB]"
+              onChange={setDate}
+              ariaLabel="Attendance Date (DD/MM/YY)"
+              className="h-9 px-3 rounded-lg border border-slate-300 bg-white text-xs font-mono text-slate-800 min-w-[132px]"
             />
           )}
           {mode === 'monthly' && (
@@ -1397,11 +1398,11 @@ export function AttendanceView({
                 </button>
               </div>
               {absentScope === 'date' ? (
-                <input
-                  type="date"
+                <DatePickerInput
                   value={date}
-                  onChange={(e) => setDate(e.target.value)}
-                  className="h-9 px-3 rounded-lg border border-slate-300 bg-white text-xs font-mono text-slate-800"
+                  onChange={setDate}
+                  ariaLabel="Absent Filter Date (DD/MM/YY)"
+                  className="h-9 px-3 rounded-lg border border-slate-300 bg-white text-xs font-mono text-slate-800 min-w-[132px]"
                 />
               ) : (
                 <input
@@ -2170,7 +2171,7 @@ export function AttendanceView({
         onClose={() => setEditTarget(null)}
         title={t('att.editAttendance')}
         subtitle={
-          editTarget ? `${editTarget.fullName} (${editTarget.studentCode}) · ${dailySubject} · ${date}` : undefined
+          editTarget ? `${editTarget.fullName} (${editTarget.studentCode}) · ${dailySubject} · ${formatDateShort(date)}` : undefined
         }
         maxWidth="max-w-md"
       >
@@ -2243,7 +2244,7 @@ export function AttendanceView({
         title="Delete Attendance Record"
         message={
           deleteTarget
-            ? `Delete ${deleteTarget.fullName}'s ${dailySubject} attendance (${deleteTarget.record?.status}) for ${date}? This deletion will be recorded in the Edit History log.`
+            ? `Delete ${deleteTarget.fullName}'s ${dailySubject} attendance (${deleteTarget.record?.status}) for ${formatDateShort(date)}? This deletion will be recorded in the Edit History log.`
             : ''
         }
         confirmLabel={t('att.deleteRecord')}
@@ -2289,7 +2290,7 @@ export function AttendanceView({
                 </button>
               </div>
               <p className="text-[11px] text-slate-500">
-                Real-time Firestore listener is active for <strong>{date}</strong>
+                Real-time Firestore listener is active for <strong>{formatDateShort(date)}</strong>
                 {cloudLiveCount !== null ? ` (${cloudLiveCount} synced document${cloudLiveCount === 1 ? '' : 's'})` : ''}.
               </p>
 

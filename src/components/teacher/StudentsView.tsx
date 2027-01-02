@@ -29,6 +29,7 @@ import type {
   Subject,
 } from '../../shared/types.ts';
 import { ConfirmDialog, EmptyState, Modal } from '../ui/Modal.tsx';
+import { DatePickerInput } from '../ui/DatePickerInput.tsx';
 import { LanguageToggle } from '../ui/LanguageSwitcher.tsx';
 import { ProgressReportModal } from './ProgressReportModal.tsx';
 import { StudentFullDetailsModal } from './StudentFullDetailsModal.tsx';
@@ -795,12 +796,12 @@ export function StudentsView({ fixedClass, notify }: StudentsViewProps) {
 
             <div>
               <label className="block text-xs font-medium text-slate-700 mb-1">Joining Date *</label>
-              <input
-                type="date"
+              <DatePickerInput
                 required
                 value={form.joiningDate}
-                onChange={(e) => setForm({ ...form, joiningDate: e.target.value })}
-                className="w-full h-10 px-3 rounded-lg border border-slate-300 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-[#2563EB]/25 focus:border-[#2563EB]"
+                onChange={(val) => setForm({ ...form, joiningDate: val })}
+                ariaLabel="Joining Date (DD/MM/YY)"
+                className="w-full h-10 px-3 rounded-lg border border-slate-300 bg-white text-sm font-mono text-slate-900"
               />
             </div>
 
@@ -955,12 +956,12 @@ export function StudentsView({ fixedClass, notify }: StudentsViewProps) {
                 </div>
                 <div>
                   <label className="block text-xs font-medium text-emerald-900 mb-1">Payment Date *</label>
-                  <input
-                    type="date"
+                  <DatePickerInput
                     required
                     value={form.initialPaymentDate}
-                    onChange={(e) => setForm({ ...form, initialPaymentDate: e.target.value })}
-                    className="w-full h-10 px-3 rounded-lg border border-emerald-300 bg-white text-sm font-mono"
+                    onChange={(val) => setForm({ ...form, initialPaymentDate: val })}
+                    ariaLabel="Payment Date (DD/MM/YY)"
+                    className="w-full h-10 px-3 rounded-lg border border-emerald-300 bg-white text-sm font-mono text-slate-900"
                   />
                 </div>
               </div>
